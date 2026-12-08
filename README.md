@@ -1,39 +1,22 @@
-# AeroPeso — Calculador de Peso y Medidas de Equipaje
+# AeroPeso — Sistema de Asignación y Cálculo de Equipaje por Avión
 
-Aplicación web interactiva que permite a una **aerolínea** configurar el peso máximo y la capacidad de pasajeros de cada vuelo, y al **pasajero** calcular en tiempo real el peso máximo y las medidas exactas (`Alto × Ancho × Fondo` en cm y volumen en litros) que debe tener su maleta al comprar su ticket.
+Aplicación web profesional donde la **aerolínea** configura el peso máximo y la cantidad de pasajeros de cada **avión** de su flota, y el **pasajero** sigue un flujo guiado post-compra (compra de ticket → ingreso de estatura y peso → certificado de maleta autorizada).
 
-## Cómo usar
+## Flujo de uso
 
-### Opción 1 (Directa, sin instalación)
-Haz doble clic en el archivo **`index.html`** para abrir la aplicación directamente en tu navegador web (Chrome, Edge, Firefox, Safari).
+### 1. Panel Aerolínea (Gestión de Aviones)
+- Registra, edita o elimina **aviones** de la flota (modelo, matrícula/ID, **peso máximo del avión en kg** y **cantidad de pasajeros**).
+- Calcula automáticamente el cupo equitativo por pasajero (`Peso máximo del avión ÷ Cantidad de pasajeros`).
+- Supervisa el registro de tickets y equipajes calculados por aeronave.
 
-### Opción 2 (Servidor local opcional)
-```powershell
-python -m http.server 8080
-```
-Luego abre `http://localhost:8080` en tu navegador.
+### 2. Portal Pasajero (Flujo guiado en 3 pasos)
+1. **Compra de Ticket:** El pasajero ingresa su nombre, elige trayecto y avión asignado, y confirma la compra.
+2. **Datos para Maleta (Post-compra):** Tras confirmar el ticket, pasa automáticamente al módulo donde indica su **peso corporal (kg)** y **estatura (cm)**.
+3. **Tu Maleta Autorizada:** Recibe su certificado imprimible/PDF con el **peso máximo permitido**, **medidas exactas (`Alto × Ancho × Fondo` en cm)**, volumen en litros e ilustración clara de su maleta.
 
-## Funcionalidades principales
-
-1. **Panel de Aerolínea**
-   - Registro y edición de vuelos con plantillas de aeronaves reales (Airbus A320neo, Boeing 737-800, ATR 72-600, Boeing 787-9, Embraer E190) o valores personalizados.
-   - Configuración del **peso máximo del avión** para pasajeros y equipaje, **cantidad de pasajeros** y **margen de seguridad opcional (%)**.
-   - Cálculo automático del cupo por pasajero (`Peso efectivo ÷ Cantidad de pasajeros`).
-   - Seguimiento en tiempo real de ocupación de asientos, carga comprometida y manifiesto de tickets emitidos.
-
-2. **Portal de Compra de Ticket (Pasajero)**
-   - Selección del vuelo disponible.
-   - Ingreso interactivo (campo numérico o barra deslizante) del **peso corporal (kg)** y la **estatura (cm)**.
-   - Cálculo en tiempo real de:
-     - **Peso máximo permitido de maleta** (`Cupo por pasajero − Peso corporal`), con división automática en 2 piezas si supera el límite ocupacional IATA de 32 kg por pieza.
-     - **Categoría de equipaje** (Artículo Personal, Cabina/Carry-On, Mediana o Grande de Bodega).
-     - **Medidas exactas (`Alto × Ancho × Fondo` cm)** y **volumen útil (L)** ajustados según peso disponible y ergonomía de estatura, respetando los límites lineales IATA (≤ 115 cm cabina / ≤ 158 cm bodega).
-     - **Comparativa visual SVG a escala** entre la estatura del pasajero y su maleta.
-   - Emisión de **Pase de Abordaje y Etiqueta de Equipaje** imprimible o guardable en PDF.
-
-## Pruebas automatizadas
-
-Requiere Node.js 18+:
-```powershell
-node --test tests/*.test.js
-```
+## Ejecutar localmente o probar
+- Abrir directamente **`index.html`** en cualquier navegador, o ejecutar `python -m http.server 8080`.
+- Ejecutar pruebas automatizadas:
+  ```powershell
+  node --test tests/calculator.test.js tests/store.test.js tests/dom-integrity.test.js
+  ```

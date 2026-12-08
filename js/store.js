@@ -1,6 +1,6 @@
 /**
- * AeroPeso — Almacén de estado para vuelos (Aerolínea) y tickets emitidos (Pasajeros).
- * Persistencia local mediante localStorage con datos iniciales realistas.
+ * AeroPeso — Gestión de flota de aviones (Aerolínea) y tickets emitidos (Pasajeros).
+ * Cada avión define su peso máximo permitido y su cantidad de pasajeros.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -11,113 +11,104 @@
 })(typeof self !== 'undefined' ? self : this, function (Calc) {
   'use strict';
 
-  const STORAGE_KEY = 'aeropeso_state_v1';
+  const STORAGE_KEY = 'aeropeso_fleet_v2';
 
   const AIRCRAFT_PRESETS = [
     {
       id: 'a320',
       model: 'Airbus A320neo',
+      category: 'Medio alcance',
       defaultCapacity: 180,
-      defaultMaxPayloadKg: 18900, // 105 kg / pasajero
-      description: 'Corto y medio alcance · 180 asientos',
+      defaultMaxPayloadKg: 18000, // 100 kg / pasajero
     },
     {
       id: 'b737',
       model: 'Boeing 737-800',
+      category: 'Medio alcance',
       defaultCapacity: 162,
-      defaultMaxPayloadKg: 16200, // 100 kg / pasajero
-      description: 'Medio alcance · 162 asientos',
-    },
-    {
-      id: 'atr72',
-      model: 'ATR 72-600',
-      defaultCapacity: 70,
-      defaultMaxPayloadKg: 6650, // 95 kg / pasajero
-      description: 'Regional turbohélice · 70 asientos',
+      defaultMaxPayloadKg: 16848, // 104 kg / pasajero
     },
     {
       id: 'b787',
       model: 'Boeing 787-9 Dreamliner',
+      category: 'Largo alcance',
       defaultCapacity: 290,
-      defaultMaxPayloadKg: 33350, // 115 kg / pasajero
-      description: 'Largo alcance · 290 asientos',
+      defaultMaxPayloadKg: 32480, // 112 kg / pasajero
+    },
+    {
+      id: 'atr72',
+      model: 'ATR 72-600',
+      category: 'Regional',
+      defaultCapacity: 70,
+      defaultMaxPayloadKg: 6510, // 93 kg / pasajero
     },
     {
       id: 'e190',
       model: 'Embraer E190',
+      category: 'Regional Jet',
       defaultCapacity: 100,
       defaultMaxPayloadKg: 9800, // 98 kg / pasajero
-      description: 'Regional jet · 100 asientos',
     },
   ];
 
+  const DESTINATIONS = [
+    'Bogotá → Madrid',
+    'Medellín → Miami',
+    'Bogotá → Ciudad de México',
+    'Bogotá → Cartagena',
+    'Lima → Santiago',
+    'Cali → Panamá',
+  ];
+
   function createDefaultState() {
-    const sampleFlights = [
+    const aircrafts = [
       {
-        id: 'flt-av204',
-        code: 'AV-204',
-        airline: 'AeroAndes',
-        origin: 'BOG',
-        originCity: 'Bogotá',
-        destination: 'MAD',
-        destinationCity: 'Madrid',
-        departureTime: '21:40',
-        aircraftModel: 'Boeing 787-9 Dreamliner',
-        maxPayloadKg: 32480, // 112 kg / pasajero
-        passengerCapacity: 290,
-        safetyReservePercent: 0,
-      },
-      {
-        id: 'flt-la412',
-        code: 'LA-412',
-        airline: 'AeroAndes',
-        origin: 'MDE',
-        originCity: 'Medellín',
-        destination: 'MIA',
-        destinationCity: 'Miami',
-        departureTime: '08:15',
-        aircraftModel: 'Airbus A320neo',
-        maxPayloadKg: 18000, // 100 kg / pasajero
+        id: 'ac-a320-1',
+        registration: 'HK-5312',
+        model: 'Airbus A320neo',
+        category: 'Medio alcance',
+        maxPayloadKg: 18000, // 100 kg por pasajero
         passengerCapacity: 180,
-        safetyReservePercent: 0,
       },
       {
-        id: 'flt-rg108',
-        code: 'RG-108',
-        airline: 'AeroAndes Regional',
-        origin: 'BOG',
-        originCity: 'Bogotá',
-        destination: 'CTG',
-        destinationCity: 'Cartagena',
-        departureTime: '14:30',
-        aircraftModel: 'ATR 72-600',
-        maxPayloadKg: 6510, // 93 kg / pasajero
+        id: 'ac-b787-1',
+        registration: 'HK-5408',
+        model: 'Boeing 787-9 Dreamliner',
+        category: 'Largo alcance',
+        maxPayloadKg: 32480, // 112 kg por pasajero
+        passengerCapacity: 290,
+      },
+      {
+        id: 'ac-atr72-1',
+        registration: 'HK-4981',
+        model: 'ATR 72-600',
+        category: 'Regional',
+        maxPayloadKg: 6510, // 93 kg por pasajero
         passengerCapacity: 70,
-        safetyReservePercent: 0,
       },
     ];
 
     const sampleTickets = [
-      buildTicketRecord(sampleFlights[1], {
+      buildTicketRecord(aircrafts[0], {
         passengerName: 'Camila Rodríguez',
-        documentId: 'CC 1020458912',
+        route: 'Medellín → Miami',
         passengerWeightKg: 64,
         passengerHeightCm: 165,
         seat: '12A',
       }),
-      buildTicketRecord(sampleFlights[1], {
+      buildTicketRecord(aircrafts[1], {
         passengerName: 'Mateo Vargas',
-        documentId: 'CC 80194211',
-        passengerWeightKg: 84,
-        passengerHeightCm: 183,
-        seat: '14C',
+        route: 'Bogotá → Madrid',
+        passengerWeightKg: 82,
+        passengerHeightCm: 184,
+        seat: '18C',
       }),
     ];
 
     return {
-      flights: sampleFlights,
+      aircrafts,
       tickets: sampleTickets,
-      selectedFlightId: sampleFlights[1].id,
+      selectedAircraftId: aircrafts[0].id,
     };
   }
 
@@ -125,39 +116,63 @@
     const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
     const row = Math.floor(existingCount / 6) + 1;
     const col = letters[existingCount % 6];
-    return `${row}${col}`;
+    return `${String(row).padStart(2, '0')}${col}`;
   }
 
   function generateTicketCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = 'TK-';
+    let code = 'AP-';
     for (let i = 0; i < 6; i++) {
       code += chars[Math.floor(Math.random() * chars.length)];
     }
     return code;
   }
 
-  function buildTicketRecord(flight, { passengerName, documentId, passengerWeightKg, passengerHeightCm, seat }) {
-    const calculation = Calc.calculatePassengerLuggage({
-      maxPayloadKg: flight.maxPayloadKg,
-      passengerCapacity: flight.passengerCapacity,
-      safetyReservePercent: flight.safetyReservePercent || 0,
-      passengerWeightKg,
-      passengerHeightCm,
+  /**
+   * Crea un ticket inicial (antes de calcular la maleta) o completo (con cálculo).
+   */
+  function createPendingTicket(aircraft, { passengerName, route, seat }) {
+    const quota = Calc.calculateFlightQuota({
+      maxPayloadKg: aircraft.maxPayloadKg,
+      passengerCapacity: aircraft.passengerCapacity,
+      safetyReservePercent: 0,
     });
 
     return {
       id: 'tkt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
       ticketCode: generateTicketCode(),
-      flightId: flight.id,
-      flightCode: flight.code,
-      route: `${flight.origin} → ${flight.destination}`,
+      aircraftId: aircraft.id,
+      aircraftModel: aircraft.model,
+      aircraftRegistration: aircraft.registration,
+      route: String(route || 'Ruta estándar').trim(),
       passengerName: String(passengerName || 'Pasajero').trim(),
-      documentId: String(documentId || '').trim(),
       seat: seat || '01A',
-      createdAt: new Date().toISOString(),
-      calculation,
+      purchasedAt: new Date().toISOString(),
+      quota,
+      calculation: null,
     };
+  }
+
+  function attachLuggageCalculation(ticket, aircraft, { passengerWeightKg, passengerHeightCm }) {
+    const calculation = Calc.calculatePassengerLuggage({
+      maxPayloadKg: aircraft.maxPayloadKg,
+      passengerCapacity: aircraft.passengerCapacity,
+      safetyReservePercent: 0,
+      passengerWeightKg,
+      passengerHeightCm,
+    });
+
+    return {
+      ...ticket,
+      quota: calculation.quota,
+      calculation,
+      calculatedAt: new Date().toISOString(),
+    };
+  }
+
+  function buildTicketRecord(aircraft, { passengerName, route, passengerWeightKg, passengerHeightCm, seat }) {
+    const pending = createPendingTicket(aircraft, { passengerName, route, seat });
+    return attachLuggageCalculation(pending, aircraft, { passengerWeightKg, passengerHeightCm });
   }
 
   function loadState() {
@@ -166,13 +181,13 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.flights) && parsed.flights.length > 0) {
+          if (parsed && Array.isArray(parsed.aircrafts) && parsed.aircrafts.length > 0) {
             return parsed;
           }
         }
       }
     } catch (_e) {
-      // Ignorar si localStorage no está disponible o corrupto
+      // Ignorar si localStorage no está disponible
     }
     return createDefaultState();
   }
@@ -187,30 +202,24 @@
     }
   }
 
-  function getFlightStats(flight, tickets) {
+  function getAircraftStats(aircraft, tickets) {
     const quota = Calc.calculateFlightQuota({
-      maxPayloadKg: flight.maxPayloadKg,
-      passengerCapacity: flight.passengerCapacity,
-      safetyReservePercent: flight.safetyReservePercent || 0,
+      maxPayloadKg: aircraft.maxPayloadKg,
+      passengerCapacity: aircraft.passengerCapacity,
+      safetyReservePercent: 0,
     });
 
-    const flightTickets = tickets.filter((t) => t.flightId === flight.id);
-    const bookedSeats = flightTickets.length;
-    const remainingSeats = Math.max(0, flight.passengerCapacity - bookedSeats);
+    const aircraftTickets = tickets.filter((t) => t.aircraftId === aircraft.id);
+    const bookedSeats = aircraftTickets.length;
+    const remainingSeats = Math.max(0, aircraft.passengerCapacity - bookedSeats);
 
-    const committedPassengerKg = flightTickets.reduce(
-      (sum, t) => sum + t.calculation.passenger.weightKg,
-      0
-    );
-    const committedLuggageKg = flightTickets.reduce(
-      (sum, t) => sum + t.calculation.luggage.allowedTotalKg,
-      0
-    );
-    const totalCommittedKg = Math.round((committedPassengerKg + committedLuggageKg) * 10) / 10;
-    const remainingPayloadKg = Math.max(
-      0,
-      Math.round((quota.effectivePayloadKg - totalCommittedKg) * 10) / 10
-    );
+    const totalCommittedKg = Math.round(
+      aircraftTickets.reduce((sum, t) => {
+        if (!t.calculation) return sum;
+        return sum + t.calculation.passenger.weightKg + t.calculation.luggage.allowedTotalKg;
+      }, 0) * 10
+    ) / 10;
+
     const loadPercent = Math.min(
       100,
       Math.round((totalCommittedKg / Math.max(1, quota.effectivePayloadKg)) * 1000) / 10
@@ -218,24 +227,24 @@
 
     return {
       quota,
-      flightTickets,
+      aircraftTickets,
       bookedSeats,
       remainingSeats,
-      committedPassengerKg: Math.round(committedPassengerKg * 10) / 10,
-      committedLuggageKg: Math.round(committedLuggageKg * 10) / 10,
       totalCommittedKg,
-      remainingPayloadKg,
       loadPercent,
     };
   }
 
   return {
     AIRCRAFT_PRESETS,
+    DESTINATIONS,
     createDefaultState,
     loadState,
     saveState,
+    createPendingTicket,
+    attachLuggageCalculation,
     buildTicketRecord,
     generateSeat,
-    getFlightStats,
+    getAircraftStats,
   };
 });

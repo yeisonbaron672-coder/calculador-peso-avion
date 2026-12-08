@@ -3,261 +3,408 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AeroPeso — Calcula el peso y tamaño de tu maleta</title>
+  <title>AeroPeso — Gestión de Equipaje por Aeronave</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <header class="topbar">
+  <!-- Barra superior ejecutiva -->
+  <header class="topbar no-print">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
+        <div class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
           </svg>
         </div>
-        <span class="brand-name">AeroPeso</span>
+        <div class="brand-copy">
+          <span class="brand-name">AeroPeso</span>
+          <span class="brand-tag">Smart Luggage Allocation</span>
+        </div>
       </div>
 
-      <nav class="mode-switch" role="tablist" aria-label="Tipo de usuario">
-        <button id="tab-passenger" class="mode-btn active" role="tab" aria-selected="true" data-view="passenger">
-          Soy Pasajero
+      <nav class="nav-pills" role="tablist" aria-label="Cambiar portal">
+        <button id="tab-passenger" class="nav-pill active" role="tab" aria-selected="true" data-view="passenger">
+          Portal Pasajero
         </button>
-        <button id="tab-airline" class="mode-btn" role="tab" aria-selected="false" data-view="airline">
-          Soy Aerolínea
+        <button id="tab-airline" class="nav-pill" role="tab" aria-selected="false" data-view="airline">
+          Panel Aerolínea (Aviones)
         </button>
       </nav>
     </div>
   </header>
 
-  <main class="container main-content">
+  <main class="container main-shell">
     <!-- =========================================================
-         VISTA PASAJERO: SIMPLE, CLARA Y DIRECTA
+         PORTAL PASAJERO (FLUJO GUIADO POST-COMPRA EN 3 PASOS)
     ========================================================== -->
     <section id="view-passenger" class="view-section active" aria-labelledby="tab-passenger">
-      <div class="hero-intro">
-        <h1>¿Qué maleta puedes llevar en tu vuelo?</h1>
-        <p>Elige tu vuelo e indica tu peso y estatura. Te diremos de inmediato el peso y las medidas exactas de tu maleta.</p>
+      <!-- Indicador de progreso de 3 pasos -->
+      <div class="stepper-wrap no-print" aria-label="Progreso de compra y equipaje">
+        <div class="stepper">
+          <div class="step-item active" id="stepper-1">
+            <span class="step-num">1</span>
+            <span class="step-label">Compra de Ticket</span>
+          </div>
+          <div class="step-line" id="step-line-1"></div>
+          <div class="step-item" id="stepper-2">
+            <span class="step-num">2</span>
+            <span class="step-label">Datos para Maleta</span>
+          </div>
+          <div class="step-line" id="step-line-2"></div>
+          <div class="step-item" id="stepper-3">
+            <span class="step-num">3</span>
+            <span class="step-label">Tu Maleta Autorizada</span>
+          </div>
+        </div>
       </div>
 
-      <div class="simple-layout">
-        <!-- BLOQUE 1: TUS DATOS -->
-        <div class="card">
-          <form id="passenger-form" class="clean-form" novalidate>
-            <div class="step-block">
-              <label class="step-title" for="pax-flight-select">1. Elige tu vuelo</label>
-              <select id="pax-flight-select" class="big-select"></select>
-              <p id="selected-flight-summary" class="helper-note"></p>
+      <!-- PASO 1: COMPRA DE TICKET -->
+      <div id="pax-step-1" class="step-panel active">
+        <div class="step-header-centered">
+          <h1>Compra tu ticket aéreo</h1>
+          <p>Al completar la compra pasarás automáticamente al módulo para calcular el peso y las medidas exactas de tu maleta.</p>
+        </div>
+
+        <div class="checkout-grid">
+          <div class="card card-elevated">
+            <form id="ticket-purchase-form" class="form-stack" novalidate>
+              <div class="form-group">
+                <label for="buy-name">Nombre completo del pasajero</label>
+                <input id="buy-name" class="input-control" type="text" placeholder="Ej. Sofía Martínez" required />
+              </div>
+
+              <div class="form-group">
+                <label for="buy-route">Trayecto</label>
+                <select id="buy-route" class="input-control"></select>
+              </div>
+
+              <div class="form-group">
+                <label>Avión asignado por la aerolínea</label>
+                <div id="buy-aircraft-list" class="aircraft-picker"></div>
+              </div>
+
+              <div id="buy-error" class="alert-banner error hidden" role="alert"></div>
+
+              <button type="submit" id="btn-confirm-purchase" class="btn btn-primary btn-lg btn-block">
+                Confirmar compra y pasar a mi maleta
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                </svg>
+              </button>
+            </form>
+          </div>
+
+          <!-- Vista previa elegante del ticket antes de comprar -->
+          <aside class="ticket-preview-card">
+            <div class="tp-top">
+              <span class="tp-badge">Resumen de Ticket</span>
+              <span class="tp-status">Pendiente de confirmar</span>
             </div>
+            <div class="tp-route" id="preview-route">Bogotá → Madrid</div>
+            <div class="tp-divider"></div>
+            <div class="tp-meta-grid">
+              <div>
+                <span>Pasajero</span>
+                <strong id="preview-name">Por definir</strong>
+              </div>
+              <div>
+                <span>Aeronave</span>
+                <strong id="preview-aircraft">Airbus A320neo</strong>
+              </div>
+              <div>
+                <span>Capacidad del avión</span>
+                <strong id="preview-capacity">180 pasajeros</strong>
+              </div>
+              <div>
+                <span>Cupo base asignado</span>
+                <strong id="preview-quota" class="accent-text">100 kg / persona</strong>
+              </div>
+            </div>
+            <div class="tp-foot-note">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+              </svg>
+              <span>Después de comprar el ticket podrás indicar tu peso y estatura para obtener las especificaciones exactas de tu maleta.</span>
+            </div>
+          </aside>
+        </div>
+      </div>
 
-            <div class="divider"></div>
+      <!-- PASO 2: POST-COMPRA -> INGRESAR ESTATURA Y PESO -->
+      <div id="pax-step-2" class="step-panel">
+        <div class="confirmed-strip" id="step2-ticket-banner"></div>
 
-            <div class="step-block">
-              <span class="step-title">2. Tus datos</span>
-              <div class="two-inputs">
-                <div class="big-field">
-                  <label for="pax-weight">Tu peso</label>
-                  <div class="input-pill">
-                    <input id="pax-weight" type="number" min="15" max="220" step="0.5" value="72" required />
-                    <span>kg</span>
-                  </div>
-                  <input id="pax-weight-range" class="clean-slider" type="range" min="25" max="150" step="0.5" value="72" aria-label="Tu peso en kilogramos" />
+        <div class="step-header-centered">
+          <h1>Ahora calculemos tu maleta</h1>
+          <p>Ingresa tu estatura y peso corporal para determinar el peso máximo y las dimensiones exactas que debe tener tu equipaje.</p>
+        </div>
+
+        <div class="card card-elevated centered-card">
+          <form id="luggage-calc-form" class="form-stack" novalidate>
+            <div class="biometric-grid">
+              <div class="metric-card">
+                <div class="metric-head">
+                  <label for="calc-weight">Tu peso corporal</label>
+                  <span class="metric-unit-pill">Kilogramos</span>
                 </div>
+                <div class="metric-input-box">
+                  <input id="calc-weight" type="number" min="15" max="220" step="0.5" value="72" required />
+                  <span>kg</span>
+                </div>
+                <input id="calc-weight-range" class="pro-slider" type="range" min="25" max="150" step="0.5" value="72" aria-label="Peso corporal en kilogramos" />
+                <div class="slider-scale">
+                  <span>25 kg</span><span>85 kg</span><span>150 kg</span>
+                </div>
+              </div>
 
-                <div class="big-field">
-                  <label for="pax-height">Tu estatura <small id="pax-height-meters">(1.72 m)</small></label>
-                  <div class="input-pill">
-                    <input id="pax-height" type="number" min="80" max="230" step="1" value="172" required />
-                    <span>cm</span>
-                  </div>
-                  <input id="pax-height-range" class="clean-slider" type="range" min="110" max="210" step="1" value="172" aria-label="Tu estatura en centímetros" />
+              <div class="metric-card">
+                <div class="metric-head">
+                  <label for="calc-height">Tu estatura</label>
+                  <span class="metric-unit-pill" id="calc-height-meters">1.72 m</span>
+                </div>
+                <div class="metric-input-box">
+                  <input id="calc-height" type="number" min="80" max="230" step="1" value="172" required />
+                  <span>cm</span>
+                </div>
+                <input id="calc-height-range" class="pro-slider" type="range" min="110" max="210" step="1" value="172" aria-label="Estatura en centímetros" />
+                <div class="slider-scale">
+                  <span>1.10 m</span><span>1.65 m</span><span>2.10 m</span>
                 </div>
               </div>
             </div>
 
-            <div class="divider"></div>
+            <div id="calc-error" class="alert-banner error hidden" role="alert"></div>
 
-            <div class="step-block">
-              <label class="step-title" for="pax-name">3. Nombre para tu ticket</label>
-              <input id="pax-name" class="text-input" type="text" placeholder="Ej. Sofía Martínez" value="" required />
+            <div class="step-actions">
+              <button type="button" id="btn-back-step1" class="btn btn-ghost">← Cambiar ticket</button>
+              <button type="submit" id="btn-calculate-bag" class="btn btn-primary btn-lg">
+                Calcular peso y medidas de mi maleta
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                </svg>
+              </button>
             </div>
-
-            <div id="pax-error" class="alert-box error hidden" role="alert"></div>
-
-            <button type="submit" id="btn-buy-ticket" class="btn btn-primary btn-full">
-              Comprar ticket y guardar mis medidas
-            </button>
           </form>
         </div>
+      </div>
 
-        <!-- BLOQUE 2: TU MALETA (RESULTADO CLARO) -->
-        <div class="card result-surface" id="result-panel">
-          <div class="result-badge-row">
-            <span id="res-status-badge" class="pill-badge ok">Equipaje incluido</span>
-            <span id="res-placement" class="place-tag">Va en bodega</span>
+      <!-- PASO 3: RESULTADO PROFESIONAL DE LA MALETA + PASE FINAL -->
+      <div id="pax-step-3" class="step-panel">
+        <div id="final-pass-printable" class="result-shell">
+          <div class="result-header-bar">
+            <div>
+              <span class="rh-eyebrow">Certificado de Equipaje Autorizado</span>
+              <h1 id="res-headline" class="rh-title">Maleta Mediana — Hasta 28 kg</h1>
+            </div>
+            <span id="res-status-badge" class="status-pill ok">Equipaje Autorizado</span>
           </div>
 
-          <h2 id="res-headline" class="result-headline">
-            Puedes llevar una maleta mediana de hasta 28 kg
-          </h2>
-          <p id="res-subline" class="result-subline">
-            Tamaño ideal según tu peso disponible y tu estatura.
-          </p>
+          <!-- Datos del ticket comprado -->
+          <div class="ticket-summary-strip" id="step3-ticket-strip"></div>
 
-          <!-- Ilustración limpia de la maleta con sus 3 medidas -->
-          <div id="suitcase-svg-container" class="bag-illustration"></div>
+          <!-- Cuerpo del resultado: métricas + ilustración limpia -->
+          <div class="result-main-grid">
+            <div class="result-specs-col">
+              <p id="res-subline" class="res-description"></p>
 
-          <!-- Solo 2 datos principales grandes y claros -->
-          <div class="main-answer-grid">
-            <div class="answer-box primary-answer">
-              <span class="answer-label">Peso máximo de tu maleta</span>
-              <strong id="res-weight-main" class="answer-big">28 kg</strong>
-              <span id="res-weight-tip" class="answer-note">Incluye el peso de la maleta vacía</span>
+              <div class="specs-cards">
+                <div class="spec-tile featured">
+                  <span class="spec-label">Peso máximo permitido</span>
+                  <strong id="res-weight-main" class="spec-value">28 kg</strong>
+                  <span id="res-weight-note" class="spec-hint">Aprox. 24.4 kg netos de contenido</span>
+                </div>
+
+                <div class="spec-tile">
+                  <span class="spec-label">Medidas máximas (Al × An × Fo)</span>
+                  <strong id="res-dims" class="spec-value">65 × 44 × 26 cm</strong>
+                  <span id="res-dims-note" class="spec-hint">Cumple estándar IATA</span>
+                </div>
+
+                <div class="spec-tile">
+                  <span class="spec-label">Capacidad y ubicación</span>
+                  <strong id="res-volume" class="spec-value">68 litros</strong>
+                  <span id="res-placement" class="spec-hint">Bodega del avión</span>
+                </div>
+              </div>
+
+              <!-- Nota solo cuando supera 32 kg y se divide en 2 piezas -->
+              <div id="res-second-piece" class="split-bag-alert hidden"></div>
+
+              <!-- Desglose técnico plegable -->
+              <details class="calc-breakdown">
+                <summary>Ver desglose del cálculo asignado por el avión</summary>
+                <div class="breakdown-list">
+                  <p id="formula-step-1"></p>
+                  <p id="formula-step-2"></p>
+                  <p id="formula-step-3"></p>
+                </div>
+              </details>
             </div>
 
-            <div class="answer-box">
-              <span class="answer-label">Medidas máximas (cm)</span>
-              <strong id="res-dims" class="answer-big">65 × 44 × 26 cm</strong>
-              <span id="res-dims-tip" class="answer-note">Alto × Ancho × Fondo · 68 litros</span>
+            <div class="result-visual-col">
+              <div class="visual-pedestal">
+                <div class="visual-caption">
+                  <span>Dimensiones de tu maleta</span>
+                  <strong id="res-pax-ref">Pasajero: 1.72 m · 72 kg</strong>
+                </div>
+                <div id="suitcase-svg-container" class="svg-canvas"></div>
+              </div>
             </div>
           </div>
 
-          <!-- Aviso claro solo si aplica segunda pieza (> 32 kg) -->
-          <div id="res-second-piece" class="extra-bag-note hidden"></div>
-
-          <!-- Detalle opcional plegable para no enredar -->
-          <details class="how-details">
-            <summary>¿Cómo calculamos este resultado?</summary>
-            <div class="how-content">
-              <p id="formula-step-1"></p>
-              <p id="formula-step-2"></p>
-              <p id="formula-step-3"></p>
+          <div class="result-footer-actions no-print">
+            <div class="left-actions">
+              <button type="button" id="btn-edit-biometrics" class="btn btn-ghost">← Modificar peso / estatura</button>
+              <button type="button" id="btn-new-purchase" class="btn btn-ghost">Simular nueva compra</button>
             </div>
-          </details>
+            <button type="button" id="btn-print-pass" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 6 2 18 2 18 9"/>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                <rect x="6" y="14" width="12" height="8"/>
+              </svg>
+              Imprimir / Guardar PDF
+            </button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- =========================================================
-         VISTA AEROLÍNEA: CONFIGURAR VUELOS Y VER TICKETS
+         PANEL AEROLÍNEA (GESTIÓN DE AVIONES / FLOTA)
     ========================================================== -->
     <section id="view-airline" class="view-section" aria-labelledby="tab-airline">
-      <div class="hero-intro airline-intro">
+      <div class="airline-header">
         <div>
-          <h1>Configuración de la Aerolínea</h1>
-          <p>Define el peso máximo del avión y la cantidad de pasajeros. El sistema divide el peso automáticamente para cada ticket.</p>
+          <span class="eyebrow-tag">Administración de Flota</span>
+          <h1>Configuración de Aviones</h1>
+          <p>Asigna el peso máximo y la cantidad de pasajeros para cada avión. El portal de pasajeros utilizará estos valores automáticamente.</p>
         </div>
-        <button id="btn-reset-demo" class="btn btn-ghost btn-sm">Restaurar ejemplos</button>
+        <button id="btn-reset-demo" class="btn btn-ghost btn-sm">Restaurar flota demo</button>
       </div>
 
-      <div class="airline-layout">
-        <!-- Crear / editar vuelo -->
-        <div class="card">
-          <h2 id="flight-form-title" class="card-title">Agregar un vuelo</h2>
+      <!-- KPIs globales de la flota -->
+      <div class="fleet-kpis">
+        <div class="fkpi-card">
+          <span>Aviones configurados</span>
+          <strong id="kpi-aircraft-count">3</strong>
+        </div>
+        <div class="fkpi-card">
+          <span>Capacidad total de flota</span>
+          <strong id="kpi-total-seats">540 pax</strong>
+        </div>
+        <div class="fkpi-card">
+          <span>Tickets con equipaje calculado</span>
+          <strong id="kpi-tickets-count">2</strong>
+        </div>
+      </div>
 
-          <form id="flight-form" class="clean-form">
-            <input type="hidden" id="flt-edit-id" value="" />
+      <div class="airline-grid">
+        <!-- Formulario de avión -->
+        <div class="card card-elevated">
+          <h2 id="aircraft-form-title" class="section-card-title">Registrar nuevo avión</h2>
+          <p class="section-card-sub">Define los límites de peso y pasajeros de la aeronave.</p>
 
-            <div class="field-group">
-              <label for="flt-preset">Usar modelo de avión (opcional)</label>
-              <select id="flt-preset" class="text-input">
-                <option value="">Escribir manualmente...</option>
+          <form id="aircraft-form" class="form-stack">
+            <input type="hidden" id="ac-edit-id" value="" />
+
+            <div class="form-group">
+              <label for="ac-preset">Plantilla de fabricante (opcional)</label>
+              <select id="ac-preset" class="input-control">
+                <option value="">Configuración manual...</option>
               </select>
             </div>
 
-            <div class="two-inputs">
-              <div class="field-group">
-                <label for="flt-code">Código del vuelo</label>
-                <input id="flt-code" class="text-input" type="text" placeholder="Ej. AV-510" required />
+            <div class="form-group">
+              <label for="ac-model">Modelo del avión</label>
+              <input id="ac-model" class="input-control" type="text" placeholder="Ej. Airbus A320neo" required />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="ac-reg">Matrícula / ID</label>
+                <input id="ac-reg" class="input-control" type="text" placeholder="Ej. HK-5312" required />
               </div>
-              <div class="field-group">
-                <label for="flt-time">Hora de salida</label>
-                <input id="flt-time" class="text-input" type="time" value="10:30" required />
+              <div class="form-group">
+                <label for="ac-category">Categoría</label>
+                <input id="ac-category" class="input-control" type="text" placeholder="Ej. Medio alcance" value="Medio alcance" />
               </div>
             </div>
 
-            <div class="two-inputs">
-              <div class="field-group">
-                <label for="flt-origin-city">Ciudad de origen</label>
-                <input id="flt-origin-city" class="text-input" type="text" placeholder="Ej. Bogotá" required />
-              </div>
-              <div class="field-group">
-                <label for="flt-dest-city">Ciudad de destino</label>
-                <input id="flt-dest-city" class="text-input" type="text" placeholder="Ej. Lima" required />
-              </div>
-            </div>
-
-            <div class="field-group">
-              <label for="flt-model">Modelo del avión</label>
-              <input id="flt-model" class="text-input" type="text" placeholder="Ej. Airbus A320neo" required />
-            </div>
-
-            <div class="quota-box">
-              <div class="two-inputs">
-                <div class="field-group">
-                  <label for="flt-max-weight">Peso máximo del avión (kg)</label>
-                  <input id="flt-max-weight" class="text-input" type="number" min="500" max="200000" step="10" value="18000" required />
+            <div class="quota-highlight-box">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="ac-max-weight">Peso máximo del avión (kg)</label>
+                  <input id="ac-max-weight" class="input-control" type="number" min="500" max="250000" step="10" value="18000" required />
                 </div>
-                <div class="field-group">
-                  <label for="flt-capacity">Cantidad de pasajeros</label>
-                  <input id="flt-capacity" class="text-input" type="number" min="1" max="850" step="1" value="180" required />
+                <div class="form-group">
+                  <label for="ac-capacity">Cantidad de pasajeros</label>
+                  <input id="ac-capacity" class="input-control" type="number" min="1" max="850" step="1" value="180" required />
                 </div>
               </div>
 
-              <div class="quota-result">
-                <span>Peso disponible por pasajero:</span>
-                <strong id="flt-quota-preview">100 kg</strong>
+              <div class="quota-calc-banner">
+                <span>Peso asignado por pasajero:</span>
+                <strong id="ac-quota-preview">100 kg / persona</strong>
               </div>
             </div>
 
-            <div id="flt-error" class="alert-box error hidden" role="alert"></div>
+            <div id="ac-error" class="alert-banner error hidden" role="alert"></div>
 
-            <div class="btn-row">
-              <button type="submit" id="btn-save-flight" class="btn btn-primary btn-full">Guardar vuelo</button>
+            <div class="btn-group-row">
+              <button type="submit" id="btn-save-aircraft" class="btn btn-primary btn-block">Guardar avión</button>
               <button type="button" id="btn-cancel-edit" class="btn btn-ghost hidden">Cancelar</button>
             </div>
           </form>
         </div>
 
-        <!-- Vuelos activos + Tickets vendidos -->
-        <div class="airline-right">
-          <div class="card">
-            <div class="card-top-row">
-              <h2 class="card-title">Vuelos disponibles</h2>
-              <span id="flights-count-badge" class="soft-count">3 vuelos</span>
+        <!-- Lista de aviones + Tickets registrados -->
+        <div class="airline-right-col">
+          <div class="card card-elevated">
+            <div class="card-head-flex">
+              <div>
+                <h2 class="section-card-title">Flota activa</h2>
+                <p class="section-card-sub">Aviones disponibles para la compra de tickets</p>
+              </div>
             </div>
-            <div id="airline-flights-list" class="simple-flight-list"></div>
+            <div id="airline-aircraft-list" class="fleet-list"></div>
           </div>
 
-          <div class="card">
-            <div class="card-top-row">
-              <h2 class="card-title">Tickets comprados</h2>
-              <select id="manifest-filter" class="mini-select" aria-label="Filtrar por vuelo">
-                <option value="all">Todos los vuelos</option>
+          <div class="card card-elevated">
+            <div class="card-head-flex">
+              <div>
+                <h2 class="section-card-title">Tickets registrados</h2>
+                <p class="section-card-sub">Pasajeros con equipaje calculado por aeronave</p>
+              </div>
+              <select id="manifest-filter" class="compact-select" aria-label="Filtrar por avión">
+                <option value="all">Todos los aviones</option>
               </select>
             </div>
-            <div id="manifest-list" class="tickets-list"></div>
+            <div id="manifest-list" class="manifest-cards"></div>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Modal Ticket Comprado -->
-  <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-    <div class="modal-card">
-      <div class="modal-head no-print">
-        <h3 id="modal-title">¡Tu ticket está listo!</h3>
-        <button id="btn-close-modal" class="close-btn" aria-label="Cerrar">&times;</button>
+  <!-- Modal rápido para ver un ticket guardado desde Panel Aerolínea -->
+  <div id="ticket-modal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modal-title">Detalle de Ticket y Equipaje</h3>
+        <button id="btn-close-modal" class="modal-close" aria-label="Cerrar">&times;</button>
       </div>
-      <div id="boarding-pass-content" class="ticket-body"></div>
-      <div class="modal-foot no-print">
-        <button id="btn-print-ticket" class="btn btn-primary">Imprimir o guardar PDF</button>
-        <button id="btn-close-modal-2" class="btn btn-ghost">Listo</button>
+      <div id="modal-ticket-body" class="modal-body"></div>
+      <div class="modal-foot">
+        <button id="btn-close-modal-2" class="btn btn-ghost">Cerrar</button>
       </div>
     </div>
   </div>
 
-  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 
   <script src="js/calculator.js"></script>
   <script src="js/store.js"></script>
