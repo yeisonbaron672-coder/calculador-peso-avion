@@ -1,22 +1,20 @@
-# AeroPeso — Sistema de Asignación y Cálculo de Equipaje por Avión
+# AeroPeso — Consulta por Código de Ticket y Cálculo de Equipaje
 
-Aplicación web profesional donde la **aerolínea** configura el peso máximo y la cantidad de pasajeros de cada **avión** de su flota, y el **pasajero** sigue un flujo guiado post-compra (compra de ticket → ingreso de estatura y peso → certificado de maleta autorizada).
+Aplicación web profesional donde la **aerolínea** asigna el peso máximo y la cantidad de pasajeros por **avión**, y el **pasajero** ingresa únicamente su **código de ticket** para ver su avión, ruta y hora de vuelo, calcular su maleta, guardar el registro en la aerolínea y **descargar el PDF** oficial.
 
-## Flujo de uso
+## Cómo funciona
 
-### 1. Panel Aerolínea (Gestión de Aviones)
-- Registra, edita o elimina **aviones** de la flota (modelo, matrícula/ID, **peso máximo del avión en kg** y **cantidad de pasajeros**).
-- Calcula automáticamente el cupo equitativo por pasajero (`Peso máximo del avión ÷ Cantidad de pasajeros`).
-- Supervisa el registro de tickets y equipajes calculados por aeronave.
+### 1. Portal Pasajero
+- Ingresa el **código de tu ticket** (ejemplos precargados: `AP-2041`, `AP-5189`, `AP-7730`).
+- Visualiza de inmediato el **avión asignado**, la **hora de vuelo**, la **ruta** y el cupo por pasajero.
+- En la misma pantalla indica tu **peso corporal (kg)** y **estatura (cm)** y presiona **Calcular y guardar datos de maleta**.
+- Los datos quedan guardados automáticamente en el **Panel Aerolínea** y puedes **descargar directamente el archivo PDF** (`Maleta_<codigo>.pdf`) con el peso máximo y medidas exactas (`Alto × Ancho × Fondo` en cm).
 
-### 2. Portal Pasajero (Flujo guiado en 3 pasos)
-1. **Compra de Ticket:** El pasajero ingresa su nombre, elige trayecto y avión asignado, y confirma la compra.
-2. **Datos para Maleta (Post-compra):** Tras confirmar el ticket, pasa automáticamente al módulo donde indica su **peso corporal (kg)** y **estatura (cm)**.
-3. **Tu Maleta Autorizada:** Recibe su certificado imprimible/PDF con el **peso máximo permitido**, **medidas exactas (`Alto × Ancho × Fondo` en cm)**, volumen en litros e ilustración clara de su maleta.
+### 2. Panel Aerolínea
+- **Aviones (Peso y Pasajeros):** Registra, edita o elimina aviones definiendo peso máximo total (kg) y cantidad de pasajeros.
+- **Tickets y Datos Guardados:** Crea códigos de ticket asociados a un avión/ruta/hora y consulta en tiempo real los equipajes calculados y guardados por los pasajeros (con opción de descargar su PDF).
 
-## Ejecutar localmente o probar
-- Abrir directamente **`index.html`** en cualquier navegador, o ejecutar `python -m http.server 8080`.
-- Ejecutar pruebas automatizadas:
-  ```powershell
-  node --test tests/calculator.test.js tests/store.test.js tests/dom-integrity.test.js
-  ```
+## Pruebas automatizadas
+```powershell
+node --test tests/*.test.js
+```

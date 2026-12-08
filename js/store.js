@@ -1,6 +1,7 @@
 /**
- * AeroPeso — Gestión de flota de aviones (Aerolínea) y tickets emitidos (Pasajeros).
- * Cada avión define su peso máximo permitido y su cantidad de pasajeros.
+ * AeroPeso — Almacén de flota de aviones (Aerolínea) y códigos de ticket.
+ * La aerolínea configura el peso máximo y capacidad por avión, y registra/consulta
+ * los datos de equipaje guardados por cada pasajero mediante su código de ticket.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -11,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function (Calc) {
   'use strict';
 
-  const STORAGE_KEY = 'aeropeso_fleet_v2';
+  const STORAGE_KEY = 'aeropeso_tickets_v3';
 
   const AIRCRAFT_PRESETS = [
     {
@@ -51,14 +52,9 @@
     },
   ];
 
-  const DESTINATIONS = [
-    'Bogotá → Madrid',
-    'Medellín → Miami',
-    'Bogotá → Ciudad de México',
-    'Bogotá → Cartagena',
-    'Lima → Santiago',
-    'Cali → Panamá',
-  ];
+  function normalizeCode(code) {
+    return String(code || '').trim().toUpperCase();
+  }
 
   function createDefaultState() {
     const aircrafts = [
@@ -88,72 +84,76 @@
       },
     ];
 
-    const sampleTickets = [
-      buildTicketRecord(aircrafts[0], {
-        passengerName: 'Camila Rodríguez',
-        route: 'Medellín → Miami',
-        passengerWeightKg: 64,
-        passengerHeightCm: 165,
+    const tickets = [
+      {
+        id: 'tkt-ap2041',
+        ticketCode: 'AP-2041',
+        passengerName: 'Sofía Martínez',
+        aircraftId: 'ac-a320-1',
+        route: 'Medellín (MDE) → Miami (MIA)',
+        flightTime: '08:15',
+        flightDate: '15 Dic 2026',
         seat: '12A',
-      }),
-      buildTicketRecord(aircrafts[1], {
+        calculation: null,
+        savedAt: null,
+      },
+      {
+        id: 'tkt-ap5189',
+        ticketCode: 'AP-5189',
         passengerName: 'Mateo Vargas',
-        route: 'Bogotá → Madrid',
-        passengerWeightKg: 82,
-        passengerHeightCm: 184,
+        aircraftId: 'ac-b787-1',
+        route: 'Bogotá (BOG) → Madrid (MAD)',
+        flightTime: '21:40',
+        flightDate: '16 Dic 2026',
         seat: '18C',
-      }),
+        calculation: null,
+        savedAt: null,
+      },
+      {
+        id: 'tkt-ap7730',
+        ticketCode: 'AP-7730',
+        passengerName: 'Camila Rodríguez',
+        aircraftId: 'ac-atr72-1',
+        route: 'Bogotá (BOG) → Cartagena (CTG)',
+        flightTime: '14:30',
+        flightDate: '15 Dic 2026',
+        seat: '06B',
+        calculation: null,
+        savedAt: null,
+      },
     ];
 
-    return {
-      aircrafts,
-      tickets: sampleTickets,
-      selectedAircraftId: aircrafts[0].id,
-    };
-  }
-
-  function generateSeat(existingCount) {
-    const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
-    const row = Math.floor(existingCount / 6) + 1;
-    const col = letters[existingCount % 6];
-    return `${String(row).padStart(2, '0')}${col}`;
-  }
-
-  function generateTicketCode() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let code = 'AP-';
-    for (let i = 0; i < 6; i++) {
-      code += chars[Math.floor(Math.random() * chars.length)];
-    }
-    return code;
-  }
-
-  /**
-   * Crea un ticket inicial (antes de calcular la maleta) o completo (con cálculo).
-   */
-  function createPendingTicket(aircraft, { passengerName, route, seat }) {
-    const quota = Calc.calculateFlightQuota({
-      maxPayloadKg: aircraft.maxPayloadKg,
-      passengerCapacity: aircraft.passengerCapacity,
-      safetyReservePercent: 0,
+    // Pre-registrar uno como ejemplo para la aerolínea
+    tickets[2] = saveTicketLuggage(tickets[2], aircrafts[2], {
+      passengerWeightKg: 64,
+      passengerHeightCm: 165,
     });
 
     return {
-      id: 'tkt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
-      ticketCode: generateTicketCode(),
-      aircraftId: aircraft.id,
-      aircraftModel: aircraft.model,
-      aircraftRegistration: aircraft.registration,
-      route: String(route || 'Ruta estándar').trim(),
-      passengerName: String(passengerName || 'Pasajero').trim(),
-      seat: seat || '01A',
-      purchasedAt: new Date().toISOString(),
-      quota,
-      calculation: null,
+      aircrafts,
+      tickets,
     };
   }
 
-  function attachLuggageCalculation(ticket, aircraft, { passengerWeightKg, passengerHeightCm }) {
+  function findTicketByCode(state, code) {
+    const clean = normalizeCode(code);
+    if (!clean) return null;
+    return state.tickets.find((t) => normalizeCode(t.ticketCode) === clean) || null;
+  }
+
+  function getAircraftForTicket(state, ticket) {
+    if (!ticket) return null;
+    return state.aircrafts.find((a) => a.id === ticket.aircraftId) || null;
+  }
+
+  /**
+   * Calcula y guarda los datos de equipaje del pasajero en su ticket (visible para la aerolínea).
+   */
+  function saveTicketLuggage(ticket, aircraft, { passengerWeightKg, passengerHeightCm }) {
+    if (!aircraft) {
+      throw new Error('El avión asignado a este ticket no se encuentra disponible.');
+    }
+
     const calculation = Calc.calculatePassengerLuggage({
       maxPayloadKg: aircraft.maxPayloadKg,
       passengerCapacity: aircraft.passengerCapacity,
@@ -164,15 +164,36 @@
 
     return {
       ...ticket,
-      quota: calculation.quota,
       calculation,
-      calculatedAt: new Date().toISOString(),
+      savedAt: new Date().toISOString(),
     };
   }
 
-  function buildTicketRecord(aircraft, { passengerName, route, passengerWeightKg, passengerHeightCm, seat }) {
-    const pending = createPendingTicket(aircraft, { passengerName, route, seat });
-    return attachLuggageCalculation(pending, aircraft, { passengerWeightKg, passengerHeightCm });
+  function createTicketCodeRecord({
+    ticketCode,
+    passengerName,
+    aircraftId,
+    route,
+    flightTime,
+    flightDate,
+    seat,
+  }) {
+    const cleanCode = normalizeCode(ticketCode);
+    if (!cleanCode) {
+      throw new Error('Debes indicar un código de ticket válido.');
+    }
+    return {
+      id: 'tkt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6),
+      ticketCode: cleanCode,
+      passengerName: String(passengerName || 'Pasajero').trim(),
+      aircraftId,
+      route: String(route || 'Ruta por definir').trim(),
+      flightTime: String(flightTime || '08:00').trim(),
+      flightDate: String(flightDate || 'Próximo vuelo').trim(),
+      seat: String(seat || '01A').trim().toUpperCase(),
+      calculation: null,
+      savedAt: null,
+    };
   }
 
   function loadState() {
@@ -187,7 +208,7 @@
         }
       }
     } catch (_e) {
-      // Ignorar si localStorage no está disponible
+      // Ignorar errores de almacenamiento
     }
     return createDefaultState();
   }
@@ -210,41 +231,33 @@
     });
 
     const aircraftTickets = tickets.filter((t) => t.aircraftId === aircraft.id);
-    const bookedSeats = aircraftTickets.length;
-    const remainingSeats = Math.max(0, aircraft.passengerCapacity - bookedSeats);
+    const calculatedTickets = aircraftTickets.filter((t) => Boolean(t.calculation));
 
     const totalCommittedKg = Math.round(
-      aircraftTickets.reduce((sum, t) => {
-        if (!t.calculation) return sum;
-        return sum + t.calculation.passenger.weightKg + t.calculation.luggage.allowedTotalKg;
-      }, 0) * 10
+      calculatedTickets.reduce(
+        (sum, t) => sum + t.calculation.passenger.weightKg + t.calculation.luggage.allowedTotalKg,
+        0
+      ) * 10
     ) / 10;
-
-    const loadPercent = Math.min(
-      100,
-      Math.round((totalCommittedKg / Math.max(1, quota.effectivePayloadKg)) * 1000) / 10
-    );
 
     return {
       quota,
-      aircraftTickets,
-      bookedSeats,
-      remainingSeats,
+      totalTickets: aircraftTickets.length,
+      calculatedCount: calculatedTickets.length,
       totalCommittedKg,
-      loadPercent,
     };
   }
 
   return {
     AIRCRAFT_PRESETS,
-    DESTINATIONS,
+    normalizeCode,
     createDefaultState,
+    findTicketByCode,
+    getAircraftForTicket,
+    saveTicketLuggage,
+    createTicketCodeRecord,
     loadState,
     saveState,
-    createPendingTicket,
-    attachLuggageCalculation,
-    buildTicketRecord,
-    generateSeat,
     getAircraftStats,
   };
 });
