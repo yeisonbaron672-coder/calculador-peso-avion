@@ -1,5 +1,5 @@
 /**
- * AeroPeso — Controlador principal de la interfaz web (Vista Pasajero y Panel Aerolínea).
+ * AeroPeso — Interfaz simplificada orientada a la claridad del pasajero y la aerolínea.
  */
 (function () {
   'use strict';
@@ -10,7 +10,6 @@
   let state = Store.loadState();
   let toastTimer = null;
 
-  // ===== Utilidades =====
   function escapeHtml(str) {
     return String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -25,7 +24,21 @@
     el.textContent = msg;
     el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+  }
+
+  function formatWeight(kg) {
+    const rounded = Math.round(kg * 10) / 10;
+    return Number.isInteger(rounded) ? `${rounded} kg` : `${rounded.toFixed(1)} kg`;
+  }
+
+  function cityToCode(city) {
+    const clean = String(city || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z]/g, '')
+      .toUpperCase();
+    return (clean.slice(0, 3) || 'VUE').padEnd(3, 'X');
   }
 
   function getSelectedFlight() {
@@ -37,7 +50,7 @@
     return flt || null;
   }
 
-  // ===== Navegación entre vistas =====
+  // ===== Cambiar entre Pasajero y Aerolínea =====
   function switchView(viewName) {
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       const active = btn.dataset.view === viewName;
@@ -51,204 +64,136 @@
     if (viewName === 'airline') {
       renderAirlineView();
     } else {
-      renderPassengerFlightList();
+      renderFlightDropdown();
       updateLiveCalculation();
     }
   }
 
-  // ===== Visualización SVG a escala (Estatura del pasajero vs Maleta) =====
-  function renderSuitcaseSvg(result) {
+  // ===== Ilustración limpia de la maleta con sus 3 medidas =====
+  function renderSimpleBagSvg(result) {
     const container = document.getElementById('suitcase-svg-container');
-    const paxHeightCm = result.passenger.heightCm;
-    const dims = result.luggage.dimensions;
-    const tier = result.luggage.tier;
+    const { luggage } = result;
+    const dims = luggage.dimensions;
 
-    // Escala: 1 cm = 0.85 px (base en y=195)
-    const floorY = 195;
-    const pxPerCm = 0.78;
-    const paxH = Math.round(paxHeightCm * pxPerCm);
-    const paxTopY = floorY - paxH;
-
-    // Silueta simplificada proporcional del pasajero
-    const headR = Math.max(7, Math.round(paxH * 0.068));
-    const headCy = paxTopY + headR;
-    const shoulderY = headCy + headR + 4;
-    const hipY = floorY - Math.round(paxH * 0.48);
-
-    // Maleta (si tiene cupo)
-    let bagMarkup = '';
-    if (result.luggage.allowedTotalKg > 0 && dims.heightCm > 0) {
-      const bagH = Math.max(24, Math.round(dims.heightCm * pxPerCm));
-      const bagW = Math.max(22, Math.round(dims.widthCm * pxPerCm));
-      const bagDepthPx = Math.max(10, Math.round(dims.depthCm * pxPerCm * 0.55));
-      const bagX = 225;
-      const bagTopY = floorY - bagH;
-      const handleTopY = Math.min(bagTopY - 10, floorY - Math.round(dims.handleHeightCm * pxPerCm));
-      const accent = tier.color || '#0284c7';
-
-      bagMarkup = `
-        <!-- Asa telescópica ergonómica -->
-        <g stroke="#475569" stroke-width="2.2" fill="none">
-          <line x1="${bagX + bagW * 0.34}" y1="${bagTopY}" x2="${bagX + bagW * 0.34}" y2="${handleTopY}" />
-          <line x1="${bagX + bagW * 0.66}" y1="${bagTopY}" x2="${bagX + bagW * 0.66}" y2="${handleTopY}" />
-          <path d="M ${bagX + bagW * 0.30} ${handleTopY} L ${bagX + bagW * 0.70} ${handleTopY}" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>
-        </g>
-
-        <!-- Cara lateral (fondo/profundidad 3D) -->
-        <polygon
-          points="${bagX + bagW},${bagTopY} ${bagX + bagW + bagDepthPx},${bagTopY - 7} ${bagX + bagW + bagDepthPx},${floorY - 9} ${bagX + bagW},${floorY - 2}"
-          fill="${accent}" fill-opacity="0.72" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"
-        />
-        <!-- Cara superior 3D -->
-        <polygon
-          points="${bagX},${bagTopY} ${bagX + bagDepthPx},${bagTopY - 7} ${bagX + bagW + bagDepthPx},${bagTopY - 7} ${bagX + bagW},${bagTopY}"
-          fill="${accent}" fill-opacity="0.52" stroke="#0f172a" stroke-width="1.2" stroke-linejoin="round"
-        />
-        <!-- Cara frontal de la maleta -->
-        <rect x="${bagX}" y="${bagTopY}" width="${bagW}" height="${bagH - 3}" rx="5" fill="${accent}" stroke="#0f172a" stroke-width="1.4" />
-        <!-- Costillas estéticas de la maleta -->
-        <line x1="${bagX + 6}" y1="${bagTopY + 10}" x2="${bagX + 6}" y2="${floorY - 12}" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round"/>
-        <line x1="${bagX + bagW - 6}" y1="${bagTopY + 10}" x2="${bagX + bagW - 6}" y2="${floorY - 12}" stroke="#ffffff" stroke-opacity="0.32" stroke-width="2" stroke-linecap="round"/>
-        <!-- Etiqueta central peso -->
-        <rect x="${bagX + bagW / 2 - 22}" y="${bagTopY + bagH / 2 - 11}" width="44" height="20" rx="4" fill="#0b162a" fill-opacity="0.86"/>
-        <text x="${bagX + bagW / 2}" y="${bagTopY + bagH / 2 + 3}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="Segoe UI, sans-serif">${result.luggage.mainBagMaxKg} kg</text>
-
-        <!-- Ruedas -->
-        <circle cx="${bagX + 7}" cy="${floorY - 2}" r="3.2" fill="#0f172a"/>
-        <circle cx="${bagX + bagW - 7}" cy="${floorY - 2}" r="3.2" fill="#0f172a"/>
-
-        <!-- Cota de ALTO -->
-        <g stroke="#0f172a" stroke-width="1" fill="#0f172a" font-size="10.5" font-family="Cascadia Code, Consolas, monospace">
-          <line x1="${bagX + bagW + bagDepthPx + 14}" y1="${bagTopY}" x2="${bagX + bagW + bagDepthPx + 14}" y2="${floorY}" stroke-dasharray="3,2"/>
-          <line x1="${bagX + bagW + bagDepthPx + 10}" y1="${bagTopY}" x2="${bagX + bagW + bagDepthPx + 18}" y2="${bagTopY}"/>
-          <line x1="${bagX + bagW + bagDepthPx + 10}" y1="${floorY}" x2="${bagX + bagW + bagDepthPx + 18}" y2="${floorY}"/>
-          <text x="${bagX + bagW + bagDepthPx + 22}" y="${(bagTopY + floorY) / 2 + 4}" font-weight="700">${dims.heightCm} cm</text>
-          <text x="${bagX + bagW + bagDepthPx + 22}" y="${(bagTopY + floorY) / 2 + 16}" fill="#64748b" font-size="9">Alto</text>
-        </g>
-
-        <!-- Cota de ANCHO -->
-        <g stroke="#0f172a" stroke-width="1" fill="#0f172a" font-size="10" font-family="Cascadia Code, Consolas, monospace">
-          <line x1="${bagX}" y1="${floorY + 12}" x2="${bagX + bagW}" y2="${floorY + 12}"/>
-          <line x1="${bagX}" y1="${floorY + 8}" x2="${bagX}" y2="${floorY + 16}"/>
-          <line x1="${bagX + bagW}" y1="${floorY + 8}" x2="${bagX + bagW}" y2="${floorY + 16}"/>
-          <text x="${bagX + bagW / 2}" y="${floorY + 25}" text-anchor="middle" font-weight="700">Ancho: ${dims.widthCm} cm</text>
-        </g>
-
-        <!-- Etiqueta de FONDO -->
-        <text x="${bagX + bagW + bagDepthPx / 2 + 12}" y="${bagTopY - 13}" text-anchor="middle" fill="#475569" font-size="9.5" font-weight="600" font-family="Cascadia Code, Consolas, monospace">Fondo: ${dims.depthCm} cm</text>
+    if (luggage.allowedTotalKg <= 0 || dims.heightCm <= 0) {
+      container.innerHTML = `
+        <svg viewBox="0 0 340 160" role="img" aria-label="Sin cupo de maleta incluida">
+          <rect x="40" y="30" width="260" height="100" rx="14" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6,4"/>
+          <text x="170" y="75" text-anchor="middle" fill="#991b1b" font-size="14" font-weight="700" font-family="Segoe UI, sans-serif">Sin espacio libre para maleta</text>
+          <text x="170" y="98" text-anchor="middle" fill="#b91c1c" font-size="12" font-family="Segoe UI, sans-serif">Superas el límite en ${formatWeight(luggage.excessWeightKg)}</text>
+        </svg>
       `;
-    } else {
-      bagMarkup = `
-        <g transform="translate(215, 92)">
-          <rect x="0" y="0" width="190" height="78" rx="10" fill="#fee2e2" stroke="#dc2626" stroke-dasharray="5,4" stroke-width="1.5"/>
-          <text x="95" y="34" text-anchor="middle" fill="#991b1b" font-size="12" font-weight="700" font-family="Segoe UI, sans-serif">Sin cupo libre de maleta</text>
-          <text x="95" y="54" text-anchor="middle" fill="#b91c1c" font-size="10.5" font-family="Segoe UI, sans-serif">Excedente: +${result.luggage.excessWeightKg} kg</text>
-        </g>
-      `;
+      return;
     }
 
+    // Escala visual amigable basada en el tamaño real
+    const scale = 1.45;
+    const bagH = Math.round(Math.min(118, Math.max(54, dims.heightCm * scale)));
+    const bagW = Math.round(Math.min(86, Math.max(46, dims.widthCm * scale)));
+    const depthPx = Math.round(Math.min(28, Math.max(14, dims.depthCm * 0.72)));
+
+    const baseY = 152;
+    const bagX = Math.round(160 - (bagW + depthPx) / 2);
+    const bagY = baseY - bagH;
+    const color = luggage.tier.color || '#0284c7';
+
     container.innerHTML = `
-      <svg viewBox="0 0 460 228" role="img" aria-label="Comparativa visual a escala entre pasajero de ${paxHeightCm} cm y su maleta">
-        <!-- Líneas guía horizontales de referencia (50, 100, 150, 200 cm) -->
-        ${[50, 100, 150, 200]
-          .map((cm) => {
-            const y = Math.round(floorY - cm * pxPerCm);
-            return `
-              <line x1="36" y1="${y}" x2="442" y2="${y}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
-              <text x="30" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="Cascadia Code, Consolas, monospace">${cm}</text>
-            `;
-          })
-          .join('')}
+      <svg viewBox="0 0 340 192" role="img" aria-label="Maleta de ${dims.heightCm} cm de alto, ${dims.widthCm} cm de ancho y ${dims.depthCm} cm de fondo">
+        <!-- Sombra suave -->
+        <ellipse cx="${bagX + (bagW + depthPx) / 2}" cy="${baseY + 5}" rx="${bagW * 0.65}" ry="6" fill="#cbd5e1" opacity="0.65"/>
 
-        <!-- Suelo -->
-        <line x1="36" y1="${floorY}" x2="442" y2="${floorY}" stroke="#94a3b8" stroke-width="1.5"/>
+        <!-- Manija -->
+        <path d="M ${bagX + bagW * 0.34} ${bagY} L ${bagX + bagW * 0.34} ${bagY - 18} L ${bagX + bagW * 0.66} ${bagY - 18} L ${bagX + bagW * 0.66} ${bagY}"
+              fill="none" stroke="#334155" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="${bagX + bagW * 0.30}" y1="${bagY - 18}" x2="${bagX + bagW * 0.70}" y2="${bagY - 18}" stroke="#0f172a" stroke-width="5" stroke-linecap="round"/>
 
-        <!-- Cota de estatura del pasajero -->
-        <g stroke="#64748b" stroke-width="1" fill="#334155" font-size="10" font-family="Cascadia Code, Consolas, monospace">
-          <line x1="68" y1="${paxTopY}" x2="68" y2="${floorY}" stroke-dasharray="2,2"/>
-          <line x1="64" y1="${paxTopY}" x2="72" y2="${paxTopY}"/>
-          <line x1="64" y1="${floorY}" x2="72" y2="${floorY}"/>
-          <text x="68" y="${Math.max(14, paxTopY - 6)}" text-anchor="middle" font-weight="700">${paxHeightCm} cm</text>
+        <!-- Lado 3D (Fondo) -->
+        <polygon points="${bagX + bagW},${bagY} ${bagX + bagW + depthPx},${bagY - 9} ${bagX + bagW + depthPx},${baseY - 11} ${bagX + bagW},${baseY - 2}"
+                 fill="${color}" fill-opacity="0.72" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Tapa 3D -->
+        <polygon points="${bagX},${bagY} ${bagX + depthPx},${bagY - 9} ${bagX + bagW + depthPx},${bagY - 9} ${bagX + bagW},${bagY}"
+                 fill="${color}" fill-opacity="0.48" stroke="#0f172a" stroke-width="1.4" stroke-linejoin="round"/>
+        <!-- Frente de la maleta -->
+        <rect x="${bagX}" y="${bagY}" width="${bagW}" height="${bagH - 2}" rx="8" fill="${color}" stroke="#0f172a" stroke-width="1.5"/>
+
+        <!-- Detalle frontal limpio -->
+        <line x1="${bagX + 10}" y1="${bagY + 14}" x2="${bagX + 10}" y2="${baseY - 14}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2.5" stroke-linecap="round"/>
+        <line x1="${bagX + bagW - 10}" y1="${bagY + 14}" x2="${bagX + bagW - 10}" y2="${baseY - 14}" stroke="#ffffff" stroke-opacity="0.3" stroke-width="2.5" stroke-linecap="round"/>
+
+        <!-- Etiqueta de peso en el centro -->
+        <rect x="${bagX + bagW / 2 - 26}" y="${bagY + bagH / 2 - 12}" width="52" height="24" rx="6" fill="#0f172a" fill-opacity="0.85"/>
+        <text x="${bagX + bagW / 2}" y="${bagY + bagH / 2 + 4}" text-anchor="middle" fill="#ffffff" font-size="11.5" font-weight="700" font-family="Segoe UI, sans-serif">${formatWeight(luggage.mainBagMaxKg)}</text>
+
+        <!-- Rueditas -->
+        <circle cx="${bagX + 10}" cy="${baseY}" r="4" fill="#0f172a"/>
+        <circle cx="${bagX + bagW - 10}" cy="${baseY}" r="4" fill="#0f172a"/>
+
+        <!-- Medida: ALTO (derecha) -->
+        <g stroke="#475569" stroke-width="1.2">
+          <line x1="${bagX + bagW + depthPx + 14}" y1="${bagY}" x2="${bagX + bagW + depthPx + 14}" y2="${baseY}"/>
+          <line x1="${bagX + bagW + depthPx + 10}" y1="${bagY}" x2="${bagX + bagW + depthPx + 18}" y2="${bagY}"/>
+          <line x1="${bagX + bagW + depthPx + 10}" y1="${baseY}" x2="${bagX + bagW + depthPx + 18}" y2="${baseY}"/>
         </g>
+        <text x="${bagX + bagW + depthPx + 24}" y="${(bagY + baseY) / 2 - 2}" fill="#0f172a" font-size="12" font-weight="700" font-family="Segoe UI, sans-serif">${dims.heightCm} cm</text>
+        <text x="${bagX + bagW + depthPx + 24}" y="${(bagY + baseY) / 2 + 13}" fill="#64748b" font-size="10.5" font-family="Segoe UI, sans-serif">Alto</text>
 
-        <!-- Silueta del pasajero -->
-        <g fill="#334155">
-          <circle cx="118" cy="${headCy}" r="${headR}"/>
-          <rect x="106" y="${shoulderY}" width="24" height="${Math.max(18, hipY - shoulderY)}" rx="8"/>
-          <rect x="108" y="${hipY - 3}" width="8" height="${Math.max(16, floorY - hipY + 3)}" rx="4"/>
-          <rect x="120" y="${hipY - 3}" width="8" height="${Math.max(16, floorY - hipY + 3)}" rx="4"/>
+        <!-- Medida: ANCHO (abajo) -->
+        <g stroke="#475569" stroke-width="1.2">
+          <line x1="${bagX}" y1="${baseY + 16}" x2="${bagX + bagW}" y2="${baseY + 16}"/>
+          <line x1="${bagX}" y1="${baseY + 12}" x2="${bagX}" y2="${baseY + 20}"/>
+          <line x1="${bagX + bagW}" y1="${baseY + 12}" x2="${bagX + bagW}" y2="${baseY + 20}"/>
         </g>
-        <text x="118" y="${floorY + 18}" text-anchor="middle" fill="#475569" font-size="10" font-weight="600" font-family="Segoe UI, sans-serif">Pasajero (${result.passenger.weightKg} kg)</text>
+        <text x="${bagX + bagW / 2}" y="${baseY + 32}" text-anchor="middle" fill="#0f172a" font-size="11.5" font-weight="700" font-family="Segoe UI, sans-serif">Ancho: ${dims.widthCm} cm</text>
 
-        <!-- Maleta calculada -->
-        ${bagMarkup}
+        <!-- Medida: FONDO (arriba derecha) -->
+        <text x="${bagX + bagW + depthPx + 8}" y="${bagY - 12}" fill="#0f172a" font-size="11.5" font-weight="700" font-family="Segoe UI, sans-serif">Fondo: ${dims.depthCm} cm</text>
       </svg>
     `;
   }
 
   // ===== Vista Pasajero =====
-  function renderPassengerFlightList() {
-    const listEl = document.getElementById('passenger-flight-list');
-    const activeFlight = getSelectedFlight();
+  function renderFlightDropdown() {
+    const select = document.getElementById('pax-flight-select');
+    const summaryEl = document.getElementById('selected-flight-summary');
+    const active = getSelectedFlight();
 
     if (state.flights.length === 0) {
-      listEl.innerHTML =
-        '<p class="card-desc">No hay vuelos disponibles. Ve al <strong>Panel de Aerolínea</strong> para crear uno.</p>';
+      select.innerHTML = '<option value="">No hay vuelos configurados</option>';
+      summaryEl.textContent = 'Pide a la aerolínea que registre un vuelo en "Soy Aerolínea".';
       return;
     }
 
-    listEl.innerHTML = state.flights
+    select.innerHTML = state.flights
       .map((f) => {
         const stats = Store.getFlightStats(f, state.tickets);
-        const isSelected = activeFlight && activeFlight.id === f.id;
-        return `
-          <div class="flight-option ${isSelected ? 'selected' : ''}" data-flight-id="${escapeHtml(f.id)}" tabindex="0" role="button" aria-pressed="${isSelected}">
-            <div class="flight-opt-top">
-              <div class="flight-route">
-                <span class="flight-code-tag">${escapeHtml(f.code)}</span>
-                <span>${escapeHtml(f.origin)} → ${escapeHtml(f.destination)}</span>
-              </div>
-              <span class="quota-chip">${stats.quota.perPassengerQuotaKg} kg / pasajero</span>
-            </div>
-            <div class="flight-opt-meta">
-              <span>${escapeHtml(f.originCity)} – ${escapeHtml(f.destinationCity)} · ${escapeHtml(f.departureTime)}</span>
-              <span>${escapeHtml(f.aircraftModel)}</span>
-              <span>Peso máx: <strong>${f.maxPayloadKg.toLocaleString('es-ES')} kg</strong> · ${f.passengerCapacity} pax (${stats.remainingSeats} libres)</span>
-            </div>
-          </div>
-        `;
+        return `<option value="${escapeHtml(f.id)}" ${active && active.id === f.id ? 'selected' : ''}>
+          ${escapeHtml(f.originCity)} → ${escapeHtml(f.destinationCity)} · ${escapeHtml(f.code)} (${escapeHtml(f.departureTime)}) — Cupo: ${formatWeight(stats.quota.perPassengerQuotaKg)}
+        </option>`;
       })
       .join('');
 
-    listEl.querySelectorAll('.flight-option').forEach((card) => {
-      const selectHandler = () => {
-        state.selectedFlightId = card.dataset.flightId;
-        Store.saveState(state);
-        renderPassengerFlightList();
-        updateLiveCalculation();
-      };
-      card.addEventListener('click', selectHandler);
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          selectHandler();
-        }
-      });
-    });
+    if (active) {
+      const stats = Store.getFlightStats(active, state.tickets);
+      summaryEl.textContent = `Este vuelo asigna ${formatWeight(stats.quota.perPassengerQuotaKg)} en total para ti y tu maleta (${stats.remainingSeats} asientos disponibles).`;
+    }
+  }
+
+  function updateHeightMetersLabel() {
+    const cm = Number(document.getElementById('pax-height').value);
+    const label = document.getElementById('pax-height-meters');
+    if (Number.isFinite(cm) && cm > 0) {
+      label.textContent = `(${(cm / 100).toFixed(2)} m)`;
+    } else {
+      label.textContent = '';
+    }
   }
 
   function updateLiveCalculation() {
     const flight = getSelectedFlight();
     const errorEl = document.getElementById('pax-error');
-    const pillEl = document.getElementById('active-flight-pill');
+    updateHeightMetersLabel();
 
-    if (!flight) {
-      pillEl.textContent = 'Sin vuelo seleccionado';
-      return;
-    }
-
-    const stats = Store.getFlightStats(flight, state.tickets);
-    pillEl.textContent = `Vuelo ${flight.code} (${flight.origin}→${flight.destination}) · Cupo base: ${stats.quota.perPassengerQuotaKg} kg/pax`;
+    if (!flight) return;
 
     const weight = Number(document.getElementById('pax-weight').value);
     const height = Number(document.getElementById('pax-height').value);
@@ -263,127 +208,116 @@
       });
 
       errorEl.classList.add('hidden');
-      renderCalculationResult(result);
+      renderSimpleResult(result);
     } catch (err) {
       errorEl.textContent = err.message;
       errorEl.classList.remove('hidden');
     }
   }
 
-  function renderCalculationResult(res) {
-    const { quota, passenger, luggage, status, statusLabel, formulaBreakdown, recommendations } = res;
-
-    document.getElementById('res-tier-name').textContent = luggage.tier.name;
-    const badge = document.getElementById('res-status-badge');
-    badge.textContent = statusLabel;
-    badge.className = `status-badge ${status}`;
-
-    // KPI Peso
-    const weightEl = document.getElementById('res-weight-main');
-    const netEl = document.getElementById('res-weight-net');
-    if (luggage.allowedTotalKg > 0) {
-      weightEl.innerHTML = `${luggage.mainBagMaxKg.toFixed(1)} <small>kg</small>`;
-      netEl.textContent = `~${luggage.netContentsKg} kg netos (tara ~${luggage.estimatedTareKg} kg)`;
-    } else {
-      weightEl.innerHTML = `0.0 <small>kg</small>`;
-      netEl.textContent = `Excede cupo en +${luggage.excessWeightKg} kg`;
-    }
-
-    // KPI Medidas
+  function renderSimpleResult(res) {
+    const { quota, passenger, luggage, status } = res;
     const dims = luggage.dimensions;
-    const dimsEl = document.getElementById('res-dims');
-    const linearEl = document.getElementById('res-linear');
-    if (luggage.allowedTotalKg > 0) {
-      dimsEl.innerHTML = `${dims.heightCm} × ${dims.widthCm} × ${dims.depthCm} <small>cm</small>`;
-      linearEl.textContent = `${dims.linearCm} / ${dims.maxLinearCm} cm lineales IATA`;
-    } else {
-      dimsEl.innerHTML = `— <small>cm</small>`;
-      linearEl.textContent = `Requiere ajuste de cupo`;
-    }
 
-    // KPI Volumen
-    document.getElementById('res-volume').innerHTML = `${dims.volumeLiters} <small>L</small>`;
-    document.getElementById('res-placement').textContent = luggage.tier.placement;
-
-    // Asa ergonómica
-    document.getElementById('res-handle-info').textContent =
-      dims.handleHeightCm > 0
-        ? `Asa recomendada: ${dims.handleHeightCm} cm`
-        : 'Sin pieza principal';
-
-    // Segunda pieza (> 32 kg)
+    const badge = document.getElementById('res-status-badge');
+    const placement = document.getElementById('res-placement');
+    const headline = document.getElementById('res-headline');
+    const subline = document.getElementById('res-subline');
+    const weightMain = document.getElementById('res-weight-main');
+    const weightTip = document.getElementById('res-weight-tip');
+    const dimsMain = document.getElementById('res-dims');
+    const dimsTip = document.getElementById('res-dims-tip');
     const secondEl = document.getElementById('res-second-piece');
-    if (luggage.splitIntoTwoPieces && luggage.secondaryBag) {
-      const s = luggage.secondaryBag;
-      secondEl.innerHTML = `
-        <strong>Cupo total disponible: ${luggage.allowedTotalKg} kg</strong> (dividido por límite IATA de 32 kg/pieza):
-        Maleta principal de <strong>32.0 kg</strong> + pieza adicional (${escapeHtml(s.tier.shortName)}) de
-        <strong>${s.maxWeightKg} kg</strong> (${s.dimensions.heightCm} × ${s.dimensions.widthCm} × ${s.dimensions.depthCm} cm · ${s.dimensions.volumeLiters} L).
-      `;
-      secondEl.classList.remove('hidden');
-    } else {
+
+    if (status === 'exceeded') {
+      badge.textContent = 'Peso excedido';
+      badge.className = 'pill-badge exceeded';
+      placement.textContent = 'Consultar en mostrador';
+      headline.textContent = `Tu peso supera el límite de este vuelo por ${formatWeight(luggage.excessWeightKg)}`;
+      subline.textContent = `Este vuelo asigna ${formatWeight(quota.perPassengerQuotaKg)} por pasajero. Puedes elegir otro vuelo con mayor cupo o consultar por equipaje adicional.`;
+      weightMain.textContent = '0 kg';
+      weightTip.textContent = 'Sin equipaje incluido';
+      dimsMain.textContent = 'No aplica';
+      dimsTip.textContent = 'Solo artículos de bolsillo';
       secondEl.classList.add('hidden');
-    }
-
-    // Barra de distribución del cupo
-    document.getElementById('res-quota-total').textContent = `${quota.perPassengerQuotaKg} kg`;
-    const paxBar = document.getElementById('bar-passenger');
-    const bagBar = document.getElementById('bar-luggage');
-
-    if (luggage.allowedTotalKg > 0) {
-      const paxPct = Math.min(100, Math.round((passenger.weightKg / quota.perPassengerQuotaExactKg) * 100));
-      const bagPct = Math.max(0, 100 - paxPct);
-      paxBar.style.width = `${paxPct}%`;
-      paxBar.className = 'bar-seg seg-pax';
-      bagBar.style.width = `${bagPct}%`;
-      document.getElementById('res-quota-summary').textContent = `${paxPct}% pasajero / ${bagPct}% maleta`;
+    } else if (status === 'warning') {
+      badge.textContent = 'Equipaje pequeño';
+      badge.className = 'pill-badge warning';
+      placement.textContent = 'Va contigo en cabina';
+      headline.textContent = `Puedes llevar un bolso o mochila de hasta ${formatWeight(luggage.mainBagMaxKg)}`;
+      subline.textContent = 'Te recomendamos usar una mochila ligera que quepa debajo del asiento.';
+      weightMain.textContent = formatWeight(luggage.mainBagMaxKg);
+      weightTip.textContent = `Aprox. ${formatWeight(luggage.netContentsKg)} libres para tus cosas`;
+      dimsMain.textContent = `${dims.heightCm} × ${dims.widthCm} × ${dims.depthCm} cm`;
+      dimsTip.textContent = `Alto × Ancho × Fondo · ${dims.volumeLiters} litros`;
+      secondEl.classList.add('hidden');
     } else {
-      paxBar.style.width = '100%';
-      paxBar.className = 'bar-seg seg-exceed';
-      bagBar.style.width = '0%';
-      document.getElementById('res-quota-summary').textContent = `100%+ (+${luggage.excessWeightKg} kg sobre cupo)`;
+      badge.textContent = 'Equipaje incluido';
+      badge.className = 'pill-badge ok';
+      placement.textContent = luggage.tier.id === 'cabin' ? 'Va contigo en cabina' : 'Va en bodega';
+
+      const friendlySize =
+        luggage.tier.id === 'cabin'
+          ? 'maleta de cabina'
+          : luggage.tier.id === 'medium'
+          ? 'maleta mediana'
+          : 'maleta grande';
+
+      headline.textContent = `Puedes llevar una ${friendlySize} de hasta ${formatWeight(luggage.mainBagMaxKg)}`;
+      subline.textContent = `Calculada según el cupo del vuelo y tu estatura de ${(passenger.heightCm / 100).toFixed(2)} m.`;
+
+      weightMain.textContent = formatWeight(luggage.mainBagMaxKg);
+      weightTip.textContent = `Aprox. ${formatWeight(luggage.netContentsKg)} libres para tu ropa`;
+      dimsMain.textContent = `${dims.heightCm} × ${dims.widthCm} × ${dims.depthCm} cm`;
+      dimsTip.textContent = `Alto × Ancho × Fondo · ${dims.volumeLiters} litros`;
+
+      if (luggage.splitIntoTwoPieces && luggage.secondaryBag) {
+        const s = luggage.secondaryBag;
+        secondEl.innerHTML = `
+          <strong>¡Tienes peso extra disponible!</strong> Como tu cupo total es de <strong>${formatWeight(luggage.allowedTotalKg)}</strong> y una sola maleta no puede pasar de 32 kg por seguridad, también puedes llevar una <strong>segunda pieza de hasta ${formatWeight(s.maxWeightKg)}</strong> (${s.dimensions.heightCm} × ${s.dimensions.widthCm} × ${s.dimensions.depthCm} cm).
+        `;
+        secondEl.classList.remove('hidden');
+      } else {
+        secondEl.classList.add('hidden');
+      }
     }
 
-    document.getElementById('legend-pax').textContent = `${passenger.weightKg} kg`;
-    document.getElementById('legend-bag').textContent = `${luggage.allowedTotalKg} kg`;
+    // Explicación sencilla (plegada por defecto)
+    document.getElementById('formula-step-1').textContent =
+      `1. Peso del avión dividido entre pasajeros: ${quota.effectivePayloadKg.toLocaleString('es-ES')} kg ÷ ${quota.passengerCapacity} pasajeros = ${formatWeight(quota.perPassengerQuotaKg)} por persona.`;
+    document.getElementById('formula-step-2').textContent =
+      `2. Restamos tu peso corporal: ${formatWeight(quota.perPassengerQuotaKg)} − ${formatWeight(passenger.weightKg)} = ${luggage.allowedTotalKg > 0 ? formatWeight(luggage.allowedTotalKg) + ' libres para tu maleta.' : '0 kg disponibles.'}`;
+    document.getElementById('formula-step-3').textContent =
+      luggage.allowedTotalKg > 0
+        ? `3. Ajustamos las medidas a ese peso y a tu estatura (${(passenger.heightCm / 100).toFixed(2)} m): ${dims.heightCm} cm alto × ${dims.widthCm} cm ancho × ${dims.depthCm} cm fondo.`
+        : '3. Al superar el cupo por persona, no queda espacio libre para maleta incluida.';
 
-    // Fórmula
-    document.getElementById('formula-step-1').textContent = formulaBreakdown.step1;
-    document.getElementById('formula-step-2').textContent = formulaBreakdown.step2;
-    document.getElementById('formula-step-3').textContent = formulaBreakdown.step3;
-
-    // Recomendaciones
-    document.getElementById('res-recommendations').innerHTML = recommendations
-      .map((rec) => `<li>${escapeHtml(rec)}</li>`)
-      .join('');
-
-    // SVG a escala
-    renderSuitcaseSvg(res);
+    renderSimpleBagSvg(res);
   }
 
   function handleTicketPurchase(e) {
     e.preventDefault();
     const flight = getSelectedFlight();
     if (!flight) {
-      showToast('Primero selecciona un vuelo disponible.');
+      showToast('Primero elige un vuelo.');
       return;
     }
 
     const stats = Store.getFlightStats(flight, state.tickets);
     if (stats.remainingSeats <= 0) {
-      showToast(`El vuelo ${flight.code} ya alcanzó su capacidad máxima de ${flight.passengerCapacity} pasajeros.`);
+      showToast('Este vuelo ya no tiene asientos disponibles.');
       return;
     }
 
     const passengerName = document.getElementById('pax-name').value.trim();
-    const documentId = document.getElementById('pax-doc').value.trim();
     const passengerWeightKg = Number(document.getElementById('pax-weight').value);
     const passengerHeightCm = Number(document.getElementById('pax-height').value);
+    const errEl = document.getElementById('pax-error');
 
     if (!passengerName) {
-      const errEl = document.getElementById('pax-error');
-      errEl.textContent = 'Por favor ingresa el nombre completo del pasajero.';
+      errEl.textContent = 'Escribe tu nombre para generar el ticket.';
       errEl.classList.remove('hidden');
+      document.getElementById('pax-name').focus();
       return;
     }
 
@@ -391,7 +325,7 @@
       const seat = Store.generateSeat(stats.bookedSeats);
       const ticket = Store.buildTicketRecord(flight, {
         passengerName,
-        documentId,
+        documentId: '',
         passengerWeightKg,
         passengerHeightCm,
         seat,
@@ -400,86 +334,66 @@
       state.tickets.unshift(ticket);
       Store.saveState(state);
 
-      renderPassengerFlightList();
+      renderFlightDropdown();
       openTicketModal(ticket, flight);
-      showToast(`Ticket ${ticket.ticketCode} emitido para ${ticket.passengerName}.`);
+      showToast(`Ticket ${ticket.ticketCode} generado.`);
     } catch (err) {
-      const errEl = document.getElementById('pax-error');
       errEl.textContent = err.message;
       errEl.classList.remove('hidden');
     }
   }
 
-  // ===== Modal de Boarding Pass / Etiqueta de Equipaje =====
+  // ===== Modal de Ticket =====
   function openTicketModal(ticket, flightObj) {
     const flight = flightObj || state.flights.find((f) => f.id === ticket.flightId);
-    const { passenger, luggage, quota } = ticket.calculation;
+    const { passenger, luggage } = ticket.calculation;
     const dims = luggage.dimensions;
 
-    const dimsText =
-      luggage.allowedTotalKg > 0
-        ? `${dims.heightCm} × ${dims.widthCm} × ${dims.depthCm} cm (${dims.linearCm} cm lineales)`
-        : 'Sin cupo de maleta incluida';
+    const routeLabel = flight
+      ? `${flight.originCity} → ${flight.destinationCity}`
+      : ticket.route;
 
-    const weightText =
+    const bagWeightText =
       luggage.splitIntoTwoPieces && luggage.secondaryBag
-        ? `${luggage.allowedTotalKg} kg total (32 kg + ${luggage.secondaryBagMaxKg} kg)`
-        : `${luggage.allowedTotalKg} kg máx.`;
+        ? `${formatWeight(luggage.allowedTotalKg)} (32 kg + ${formatWeight(luggage.secondaryBagMaxKg)})`
+        : formatWeight(luggage.allowedTotalKg);
+
+    const bagDimsText =
+      luggage.allowedTotalKg > 0
+        ? `${dims.heightCm} × ${dims.widthCm} × ${dims.depthCm} cm`
+        : 'Sin maleta incluida';
 
     document.getElementById('boarding-pass-content').innerHTML = `
-      <div class="bp-card">
-        <div class="bp-header">
+      <div class="pass-box">
+        <div class="pass-top">
           <div>
-            <div style="font-size:0.75rem; opacity:0.8;">AEROPESO · PASE DE ABORDAJE & EQUIPAJE</div>
-            <div class="bp-route">${escapeHtml(ticket.route)}</div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-family:var(--font-mono); font-size:1rem; font-weight:700;">${escapeHtml(ticket.ticketCode)}</div>
             <div style="font-size:0.78rem; opacity:0.85;">Vuelo ${escapeHtml(ticket.flightCode)} · Asiento ${escapeHtml(ticket.seat)}</div>
+            <div class="pass-route">${escapeHtml(routeLabel)}</div>
           </div>
+          <div style="font-weight:800; font-size:0.95rem;">${escapeHtml(ticket.ticketCode)}</div>
         </div>
 
-        <div class="bp-body">
-          <div class="bp-field">
+        <div class="pass-grid">
+          <div class="pass-cell">
             <span>Pasajero</span>
             <strong>${escapeHtml(ticket.passengerName)}</strong>
           </div>
-          <div class="bp-field">
-            <span>Documento</span>
-            <strong>${escapeHtml(ticket.documentId || 'N/A')}</strong>
-          </div>
-          <div class="bp-field">
-            <span>Aeronave / Salida</span>
-            <strong>${escapeHtml(flight ? `${flight.aircraftModel} · ${flight.departureTime}` : ticket.flightCode)}</strong>
-          </div>
-          <div class="bp-field">
-            <span>Peso Corporal</span>
-            <strong>${passenger.weightKg} kg</strong>
-          </div>
-          <div class="bp-field">
-            <span>Estatura</span>
-            <strong>${passenger.heightCm} cm</strong>
-          </div>
-          <div class="bp-field">
-            <span>Cupo Base del Vuelo</span>
-            <strong>${quota.perPassengerQuotaKg} kg / pasajero</strong>
+          <div class="pass-cell">
+            <span>Tus datos</span>
+            <strong>${formatWeight(passenger.weightKg)} · ${(passenger.heightCm / 100).toFixed(2)} m</strong>
           </div>
         </div>
 
-        <div class="bp-luggage-tag">
-          <h4>Especificación Autorizada de Maleta — ${escapeHtml(luggage.tier.name)}</h4>
-          <div class="bp-luggage-grid">
-            <div class="bp-field">
-              <span>Peso Permitido</span>
-              <strong>${escapeHtml(weightText)}</strong>
+        <div class="pass-bag">
+          <div class="pass-bag-title">Tu maleta autorizada</div>
+          <div class="pass-grid" style="padding:0;">
+            <div class="pass-cell">
+              <span>Peso máximo</span>
+              <strong>${escapeHtml(bagWeightText)}</strong>
             </div>
-            <div class="bp-field">
-              <span>Medidas Máximas (Al×An×Fo)</span>
-              <strong>${escapeHtml(dimsText)}</strong>
-            </div>
-            <div class="bp-field">
-              <span>Volumen / Ubicación</span>
-              <strong>${dims.volumeLiters} L · ${escapeHtml(luggage.tier.placement)}</strong>
+            <div class="pass-cell">
+              <span>Medidas máximas (Al × An × Fo)</span>
+              <strong>${escapeHtml(bagDimsText)}</strong>
             </div>
           </div>
         </div>
@@ -499,7 +413,7 @@
     Store.AIRCRAFT_PRESETS.forEach((p) => {
       const opt = document.createElement('option');
       opt.value = p.id;
-      opt.textContent = `${p.model} (${p.description})`;
+      opt.textContent = `${p.model} (${p.defaultCapacity} pasajeros · ${p.defaultMaxPayloadKg.toLocaleString('es-ES')} kg)`;
       select.appendChild(opt);
     });
   }
@@ -507,19 +421,13 @@
   function updateFlightQuotaPreview() {
     const maxWeight = Number(document.getElementById('flt-max-weight').value);
     const capacity = Number(document.getElementById('flt-capacity').value);
-    const reserve = Number(document.getElementById('flt-reserve').value) || 0;
-    document.getElementById('flt-reserve-val').textContent = `${reserve}%`;
-
     const out = document.getElementById('flt-quota-preview');
+
     try {
-      const q = Calc.calculateFlightQuota({
-        maxPayloadKg: maxWeight,
-        passengerCapacity: capacity,
-        safetyReservePercent: reserve,
-      });
-      out.textContent = `${q.perPassengerQuotaKg.toFixed(1)} kg / pasajero`;
+      const q = Calc.calculateFlightQuota({ maxPayloadKg: maxWeight, passengerCapacity: capacity });
+      out.textContent = formatWeight(q.perPassengerQuotaKg);
     } catch (_e) {
-      out.textContent = 'Valores inválidos';
+      out.textContent = 'Revisar datos';
     }
   }
 
@@ -528,10 +436,9 @@
     document.getElementById('flt-edit-id').value = '';
     document.getElementById('flt-max-weight').value = '18000';
     document.getElementById('flt-capacity').value = '180';
-    document.getElementById('flt-reserve').value = '0';
     document.getElementById('flt-time').value = '10:30';
-    document.getElementById('flight-form-title').textContent = 'Registrar Nuevo Vuelo';
-    document.getElementById('btn-save-flight').textContent = 'Guardar Vuelo';
+    document.getElementById('flight-form-title').textContent = 'Agregar un vuelo';
+    document.getElementById('btn-save-flight').textContent = 'Guardar vuelo';
     document.getElementById('btn-cancel-edit').classList.add('hidden');
     document.getElementById('flt-error').classList.add('hidden');
     updateFlightQuotaPreview();
@@ -544,23 +451,20 @@
 
     const code = document.getElementById('flt-code').value.trim().toUpperCase();
     const departureTime = document.getElementById('flt-time').value || '10:00';
-    const aircraftModel = document.getElementById('flt-model').value.trim();
-    const origin = document.getElementById('flt-origin').value.trim().toUpperCase();
     const originCity = document.getElementById('flt-origin-city').value.trim();
-    const destination = document.getElementById('flt-dest').value.trim().toUpperCase();
     const destinationCity = document.getElementById('flt-dest-city').value.trim();
+    const aircraftModel = document.getElementById('flt-model').value.trim();
     const maxPayloadKg = Number(document.getElementById('flt-max-weight').value);
     const passengerCapacity = Number(document.getElementById('flt-capacity').value);
-    const safetyReservePercent = Number(document.getElementById('flt-reserve').value) || 0;
 
-    if (!code || !aircraftModel || !origin || !destination) {
-      errEl.textContent = 'Completa el código de vuelo, modelo de avión, origen y destino.';
+    if (!code || !originCity || !destinationCity || !aircraftModel) {
+      errEl.textContent = 'Completa el código, origen, destino y modelo del avión.';
       errEl.classList.remove('hidden');
       return;
     }
 
     try {
-      Calc.calculateFlightQuota({ maxPayloadKg, passengerCapacity, safetyReservePercent });
+      Calc.calculateFlightQuota({ maxPayloadKg, passengerCapacity });
     } catch (err) {
       errEl.textContent = err.message;
       errEl.classList.remove('hidden');
@@ -568,6 +472,8 @@
     }
 
     errEl.classList.add('hidden');
+    const origin = cityToCode(originCity);
+    const destination = cityToCode(destinationCity);
 
     if (editId) {
       const idx = state.flights.findIndex((f) => f.id === editId);
@@ -576,14 +482,14 @@
           ...state.flights[idx],
           code,
           departureTime,
-          aircraftModel,
           origin,
-          originCity: originCity || origin,
+          originCity,
           destination,
-          destinationCity: destinationCity || destination,
+          destinationCity,
+          aircraftModel,
           maxPayloadKg,
           passengerCapacity,
-          safetyReservePercent,
+          safetyReservePercent: 0,
         };
         showToast(`Vuelo ${code} actualizado.`);
       }
@@ -591,20 +497,20 @@
       const newFlight = {
         id: 'flt-' + Date.now().toString(36),
         code,
-        airline: 'AeroAndes',
+        airline: 'AeroPeso',
         origin,
-        originCity: originCity || origin,
+        originCity,
         destination,
-        destinationCity: destinationCity || destination,
+        destinationCity,
         departureTime,
         aircraftModel,
         maxPayloadKg,
         passengerCapacity,
-        safetyReservePercent,
+        safetyReservePercent: 0,
       };
       state.flights.unshift(newFlight);
       state.selectedFlightId = newFlight.id;
-      showToast(`Vuelo ${code} creado y disponible para compra de tickets.`);
+      showToast(`Vuelo ${code} agregado.`);
     }
 
     Store.saveState(state);
@@ -620,17 +526,14 @@
     document.getElementById('flt-preset').value = '';
     document.getElementById('flt-code').value = f.code;
     document.getElementById('flt-time').value = f.departureTime;
-    document.getElementById('flt-model').value = f.aircraftModel;
-    document.getElementById('flt-origin').value = f.origin;
     document.getElementById('flt-origin-city').value = f.originCity;
-    document.getElementById('flt-dest').value = f.destination;
     document.getElementById('flt-dest-city').value = f.destinationCity;
+    document.getElementById('flt-model').value = f.aircraftModel;
     document.getElementById('flt-max-weight').value = f.maxPayloadKg;
     document.getElementById('flt-capacity').value = f.passengerCapacity;
-    document.getElementById('flt-reserve').value = f.safetyReservePercent || 0;
 
-    document.getElementById('flight-form-title').textContent = `Editando Vuelo ${f.code}`;
-    document.getElementById('btn-save-flight').textContent = 'Actualizar Vuelo';
+    document.getElementById('flight-form-title').textContent = `Editando vuelo ${f.code}`;
+    document.getElementById('btn-save-flight').textContent = 'Actualizar vuelo';
     document.getElementById('btn-cancel-edit').classList.remove('hidden');
     updateFlightQuotaPreview();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -638,7 +541,7 @@
 
   function deleteFlight(flightId) {
     if (state.flights.length <= 1) {
-      showToast('Debe permanecer al menos un vuelo activo en el sistema.');
+      showToast('Debe quedar al menos un vuelo activo.');
       return;
     }
     const target = state.flights.find((f) => f.id === flightId);
@@ -661,48 +564,23 @@
       .map((f) => {
         const stats = Store.getFlightStats(f, state.tickets);
         return `
-          <div class="airline-flight-card">
-            <div class="af-top">
-              <div class="flight-route">
-                <span class="flight-code-tag">${escapeHtml(f.code)}</span>
-                <span>${escapeHtml(f.origin)} (${escapeHtml(f.originCity)}) → ${escapeHtml(f.destination)} (${escapeHtml(f.destinationCity)})</span>
+          <div class="flight-row-card">
+            <div class="flight-row-head">
+              <div class="flight-row-route">
+                <span class="code-chip">${escapeHtml(f.code)}</span>
+                ${escapeHtml(f.originCity)} → ${escapeHtml(f.destinationCity)}
               </div>
-              <span class="mono-tag">${escapeHtml(f.aircraftModel)} · ${escapeHtml(f.departureTime)}</span>
+              <span class="quota-tag">${formatWeight(stats.quota.perPassengerQuotaKg)} / pasajero</span>
             </div>
-
-            <div class="af-metrics">
-              <div class="af-stat">
-                <span>Peso Máx. Avión</span>
-                <strong>${f.maxPayloadKg.toLocaleString('es-ES')} kg</strong>
-              </div>
-              <div class="af-stat">
-                <span>Capacidad</span>
-                <strong>${stats.bookedSeats} / ${f.passengerCapacity} pax</strong>
-              </div>
-              <div class="af-stat">
-                <span>Cupo por Pasajero</span>
-                <strong>${stats.quota.perPassengerQuotaKg} kg</strong>
-              </div>
-              <div class="af-stat">
-                <span>Reserva Seguridad</span>
-                <strong>${f.safetyReservePercent || 0}%</strong>
-              </div>
+            <div class="flight-row-meta">
+              ${escapeHtml(f.aircraftModel)} · Salida ${escapeHtml(f.departureTime)} ·
+              Peso máx: <strong>${f.maxPayloadKg.toLocaleString('es-ES')} kg</strong> ·
+              ${stats.bookedSeats} de ${f.passengerCapacity} pasajeros
             </div>
-
-            <div class="load-meter">
-              <div class="load-meter-label">
-                <span>Peso comprometido (pasajeros + equipaje): <strong>${stats.totalCommittedKg.toLocaleString('es-ES')} kg</strong></span>
-                <span>${stats.loadPercent}% de ${stats.quota.effectivePayloadKg.toLocaleString('es-ES')} kg</span>
-              </div>
-              <div class="load-track">
-                <div class="load-fill" style="width:${stats.loadPercent}%"></div>
-              </div>
-            </div>
-
-            <div class="af-actions">
-              <button class="btn btn-outline btn-sm" data-action="use-flight" data-id="${escapeHtml(f.id)}">Simular compra</button>
-              <button class="btn btn-outline btn-sm" data-action="edit-flight" data-id="${escapeHtml(f.id)}">Editar</button>
-              <button class="btn btn-danger-ghost" data-action="delete-flight" data-id="${escapeHtml(f.id)}">Eliminar</button>
+            <div class="flight-row-actions">
+              <button class="btn btn-ghost btn-sm" data-action="use-flight" data-id="${escapeHtml(f.id)}">Probar como pasajero</button>
+              <button class="btn btn-ghost btn-sm" data-action="edit-flight" data-id="${escapeHtml(f.id)}">Editar</button>
+              <button class="btn btn-danger-link" data-action="delete-flight" data-id="${escapeHtml(f.id)}">Eliminar</button>
             </div>
           </div>
         `;
@@ -724,23 +602,22 @@
       });
     });
 
-    // Actualizar filtro del manifiesto
     const filterEl = document.getElementById('manifest-filter');
     const prevVal = filterEl.value;
     filterEl.innerHTML =
       '<option value="all">Todos los vuelos</option>' +
       state.flights
-        .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.code)} (${escapeHtml(f.origin)}→${escapeHtml(f.destination)})</option>`)
+        .map((f) => `<option value="${escapeHtml(f.id)}">${escapeHtml(f.code)} · ${escapeHtml(f.originCity)} → ${escapeHtml(f.destinationCity)}</option>`)
         .join('');
     if ([...filterEl.options].some((o) => o.value === prevVal)) {
       filterEl.value = prevVal;
     }
 
-    renderManifestTable();
+    renderManifestList();
   }
 
-  function renderManifestTable() {
-    const tbody = document.getElementById('manifest-tbody');
+  function renderManifestList() {
+    const listEl = document.getElementById('manifest-list');
     const filterId = document.getElementById('manifest-filter').value;
     const rows =
       filterId === 'all'
@@ -748,62 +625,65 @@
         : state.tickets.filter((t) => t.flightId === filterId);
 
     if (rows.length === 0) {
-      tbody.innerHTML =
-        '<tr><td colspan="7" class="empty-row">No hay tickets emitidos para este filtro todavía.</td></tr>';
+      listEl.innerHTML = '<div class="empty-msg">Aún no hay tickets comprados en este vuelo.</div>';
       return;
     }
 
-    tbody.innerHTML = rows
+    listEl.innerHTML = rows
       .map((t) => {
         const { passenger, luggage } = t.calculation;
         const dims = luggage.dimensions;
-        const dimsCell =
+        const bagText =
           luggage.allowedTotalKg > 0
-            ? `${dims.heightCm}×${dims.widthCm}×${dims.depthCm} cm (${dims.volumeLiters} L)`
-            : 'Sin cupo';
+            ? `Maleta: ${formatWeight(luggage.allowedTotalKg)} (${dims.heightCm}×${dims.widthCm}×${dims.depthCm} cm)`
+            : 'Sin maleta incluida';
+
         return `
-          <tr>
-            <td><strong>${escapeHtml(t.ticketCode)}</strong><br><small style="color:var(--text-light)">Asiento ${escapeHtml(t.seat)}</small></td>
-            <td>${escapeHtml(t.flightCode)}<br><small style="color:var(--text-light)">${escapeHtml(t.route)}</small></td>
-            <td><strong>${escapeHtml(t.passengerName)}</strong><br><small style="color:var(--text-light)">${escapeHtml(t.documentId || '—')}</small></td>
-            <td>${passenger.weightKg} kg · ${passenger.heightCm} cm</td>
-            <td><strong>${luggage.allowedTotalKg} kg</strong><br><small style="color:var(--text-light)">${escapeHtml(luggage.tier.shortName)}</small></td>
-            <td>${escapeHtml(dimsCell)}</td>
-            <td>
-              <button class="btn btn-outline btn-sm" data-ticket-view="${escapeHtml(t.id)}">Ver</button>
-              <button class="btn btn-danger-ghost" data-ticket-del="${escapeHtml(t.id)}">Anular</button>
-            </td>
-          </tr>
+          <div class="ticket-item">
+            <div class="ticket-item-info">
+              <strong>${escapeHtml(t.passengerName)} · ${escapeHtml(t.flightCode)} (Asiento ${escapeHtml(t.seat)})</strong>
+              <span>Pasajero: ${formatWeight(passenger.weightKg)}, ${(passenger.heightCm / 100).toFixed(2)} m · ${escapeHtml(bagText)}</span>
+            </div>
+            <div class="flight-row-actions">
+              <button class="btn btn-ghost btn-sm" data-ticket-view="${escapeHtml(t.id)}">Ver ticket</button>
+              <button class="btn btn-danger-link" data-ticket-del="${escapeHtml(t.id)}">Anular</button>
+            </div>
+          </div>
         `;
       })
       .join('');
 
-    tbody.querySelectorAll('[data-ticket-view]').forEach((btn) => {
+    listEl.querySelectorAll('[data-ticket-view]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const t = state.tickets.find((x) => x.id === btn.dataset.ticketView);
         if (t) openTicketModal(t);
       });
     });
 
-    tbody.querySelectorAll('[data-ticket-del]').forEach((btn) => {
+    listEl.querySelectorAll('[data-ticket-del]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.ticketDel;
         state.tickets = state.tickets.filter((x) => x.id !== id);
         Store.saveState(state);
         renderAirlineView();
-        showToast('Ticket anulado del manifiesto.');
+        showToast('Ticket anulado.');
       });
     });
   }
 
-  // ===== Inicialización y Listeners =====
+  // ===== Eventos =====
   function bindEvents() {
-    // Tabs
     document.querySelectorAll('.mode-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchView(btn.dataset.view));
     });
 
-    // Sincronización sliders <-> inputs numéricos del pasajero
+    document.getElementById('pax-flight-select').addEventListener('change', (e) => {
+      state.selectedFlightId = e.target.value;
+      Store.saveState(state);
+      renderFlightDropdown();
+      updateLiveCalculation();
+    });
+
     const weightInput = document.getElementById('pax-weight');
     const weightRange = document.getElementById('pax-weight-range');
     const heightInput = document.getElementById('pax-height');
@@ -815,9 +695,7 @@
     });
     weightInput.addEventListener('input', () => {
       const val = Number(weightInput.value);
-      if (Number.isFinite(val)) {
-        weightRange.value = Math.min(160, Math.max(20, val));
-      }
+      if (Number.isFinite(val)) weightRange.value = Math.min(150, Math.max(25, val));
       updateLiveCalculation();
     });
 
@@ -827,16 +705,12 @@
     });
     heightInput.addEventListener('input', () => {
       const val = Number(heightInput.value);
-      if (Number.isFinite(val)) {
-        heightRange.value = Math.min(215, Math.max(100, val));
-      }
+      if (Number.isFinite(val)) heightRange.value = Math.min(210, Math.max(110, val));
       updateLiveCalculation();
     });
 
-    // Compra de ticket
     document.getElementById('passenger-form').addEventListener('submit', handleTicketPurchase);
 
-    // Plantilla de aeronave en panel aerolínea
     document.getElementById('flt-preset').addEventListener('change', (e) => {
       const preset = Store.AIRCRAFT_PRESETS.find((p) => p.id === e.target.value);
       if (preset) {
@@ -847,26 +721,24 @@
       }
     });
 
-    ['flt-max-weight', 'flt-capacity', 'flt-reserve'].forEach((id) => {
+    ['flt-max-weight', 'flt-capacity'].forEach((id) => {
       document.getElementById(id).addEventListener('input', updateFlightQuotaPreview);
     });
 
     document.getElementById('flight-form').addEventListener('submit', handleSaveFlight);
     document.getElementById('btn-cancel-edit').addEventListener('click', resetFlightForm);
-    document.getElementById('manifest-filter').addEventListener('change', renderManifestTable);
+    document.getElementById('manifest-filter').addEventListener('change', renderManifestList);
 
-    // Restaurar demo
     document.getElementById('btn-reset-demo').addEventListener('click', () => {
       state = Store.createDefaultState();
       Store.saveState(state);
       resetFlightForm();
       renderAirlineView();
-      renderPassengerFlightList();
+      renderFlightDropdown();
       updateLiveCalculation();
-      showToast('Datos de demostración restaurados.');
+      showToast('Ejemplos restaurados.');
     });
 
-    // Modal
     document.getElementById('btn-close-modal').addEventListener('click', closeTicketModal);
     document.getElementById('btn-close-modal-2').addEventListener('click', closeTicketModal);
     document.getElementById('btn-print-ticket').addEventListener('click', () => window.print());
@@ -882,7 +754,7 @@
     populateAircraftPresets();
     bindEvents();
     updateFlightQuotaPreview();
-    renderPassengerFlightList();
+    renderFlightDropdown();
     updateLiveCalculation();
   }
 
